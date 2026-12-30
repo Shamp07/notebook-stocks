@@ -164,9 +164,12 @@ export default function MarketPage() {
 
       <AddStock />
       <p className="footnote">
-        그래프는 TradingView가 보여 주는 실제 시세입니다. 늦게 표시될 수 있습니다. 국내 종목은 새
-        창에서 그래프를 엽니다. 지어낸 시세로 연습하려면 <Link to="/practice">연습장</Link>을 펴
-        보세요.
+        그래프는{' '}
+        <a href="https://kr.tradingview.com/" target="_blank" rel="noopener nofollow noreferrer">
+          TradingView
+        </a>
+        가 보여 주는 실제 시세입니다. 늦게 표시될 수 있습니다. 국내 종목은 새 창에서 그래프를
+        엽니다. 지어낸 시세로 연습하려면 <Link to="/practice">연습장</Link>을 펴 보세요.
       </p>
     </>
   )

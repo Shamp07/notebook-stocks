@@ -47,7 +47,7 @@ function settingsOf(symbol: string, size: Props['size']) {
 
 /**
  * TradingView가 제공하는 위젯. 화면만 빌려 오는 것이라 가격을 읽을 수는 없다.
- * 화면에 들어올 때 불러온다.
+ * 화면에 들어올 때 불러온다. 작은 그래프는 누르지 못하게 하고, 감싼 카드가 대신 눌린다.
  */
 export function TradingViewChart({ symbol, name, size }: Props) {
   const frameRef = useRef<HTMLDivElement>(null)
@@ -88,7 +88,7 @@ export function TradingViewChart({ symbol, name, size }: Props) {
   return (
     <figure className={`tv-chart ${size}`} aria-label={`${name} 그래프`}>
       {/* 위젯이 자기 상자의 높이를 바꾸므로 바깥 상자로 크기를 정한다. */}
-      <div className="tv-frame" hidden={isBroken}>
+      <div className="tv-frame" hidden={isBroken} inert={size === 'mini'}>
         <div ref={frameRef} className="tradingview-widget-container" />
       </div>
       {isBroken && <p className="tv-broken">그래프를 불러오지 못했어요.</p>}

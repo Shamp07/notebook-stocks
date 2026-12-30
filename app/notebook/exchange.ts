@@ -11,7 +11,7 @@ const API = 'https://api.frankfurter.dev/v2/rate/USD/KRW'
 const KEY = 'notebook-stocks-rate'
 const FRESH_MS = 60 * 60 * 1000
 
-const loading = new Map<string, { since: number; rate: Promise<Rate | null> }>()
+let latest: { since: number; rate: Promise<Rate | null> } | null = null
 
 function toRate(value: unknown): Rate | null {
   if (typeof value !== 'object' || value === null) return null
@@ -29,50 +29,43 @@ function readSaved(): Rate | null {
   }
 }
 
-async function request(date: string | null): Promise<Rate | null> {
+async function request(): Promise<Rate | null> {
   try {
-    const response = await fetch(date ? `${API}?date=${date}` : API, {
-      signal: AbortSignal.timeout(8000),
-    })
+    const response = await fetch(API, { signal: AbortSignal.timeout(8000) })
     const rate = response.ok ? toRate(await response.json()) : null
-    if (rate && !date) {
+    if (rate) {
       localStorage.setItem(KEY, JSON.stringify({ rate: rate.won, date: rate.date }))
+      return rate
     }
-    if (rate) return rate
   } catch {
     // 아래에서 전에 받아 둔 환율을 쓴다.
   }
-  loading.delete(date ?? '')
-  return date ? null : readSaved()
+  latest = null
+  return readSaved()
 }
 
-function load(date: string | null): Promise<Rate | null> {
-  const key = date ?? ''
-  const known = loading.get(key)
-  if (known && (date !== null || Date.now() - known.since < FRESH_MS)) return known.rate
-  const rate = request(date)
-  loading.set(key, { since: Date.now(), rate })
-  return rate
+function load(): Promise<Rate | null> {
+  if (!latest || Date.now() - latest.since > FRESH_MS) {
+    latest = { since: Date.now(), rate: request() }
+  }
+  return latest.rate
 }
 
-/**
- * 그날의 환율. 날짜가 null이면 가장 최근 것.
- * 불러오는 동안은 undefined, 불러오지 못하면 null.
- */
-export function useRate(date: string | null = null): Rate | null | undefined {
-  const [result, setResult] = useState<{ date: string | null; rate: Rate | null }>()
+/** 가장 최근 환율. 불러오는 동안은 undefined, 불러오지 못하면 null. */
+export function useRate(): Rate | null | undefined {
+  const [rate, setRate] = useState<Rate | null>()
 
   useEffect(() => {
     let isCurrent = true
-    void load(date).then((rate) => {
-      if (isCurrent) setResult({ date, rate })
+    void load().then((value) => {
+      if (isCurrent) setRate(value)
     })
     return () => {
       isCurrent = false
     }
-  }, [date])
+  }, [])
 
-  return result?.date === date ? result.rate : undefined
+  return rate
 }
 
 export function formatRate(won: number): string {

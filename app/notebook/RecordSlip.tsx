@@ -8,6 +8,7 @@ import {
   formatNumber,
   formatShares,
   formatSignedWon,
+  formatTime,
   formatWon,
 } from '../lib/format'
 import { formatRate, useRate } from './exchange'
@@ -88,8 +89,6 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   const others = notebook.records.filter((record) => record.id !== editing?.id)
 
   const [side, setSide] = useState<Side>(editing?.side ?? initialSide)
-  /** null이면 적는 순간의 시각 */
-  const [pastAt, setPastAt] = useState<string | null>(editing?.at ?? null)
   const [price, setPrice] = useState(editing ? String(editing.price) : '')
   /** null이면 사기는 비어 있고, 팔기는 전부 */
   const [size, setSize] = useState<Size | null>(
@@ -101,12 +100,11 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   const [memo, setMemo] = useState(editing?.memo ?? '')
   const [receipt, setReceipt] = useState('')
 
-  const now = nowText()
-  const at = pastAt ?? now
-  const day = at.slice(0, 10)
-  const found = useRate(day && day < now.slice(0, 10) ? day : null)
-  // 날짜를 바꾸지 않고 고칠 때는 그때 적힌 환율을 그대로 쓴다.
-  const keptRate = isUsd && editing?.at.slice(0, 10) === day ? editing.rate : 0
+  // 나중에 산 가격을 확인할 수 있도록 언제나 적는 순간의 시각으로 남긴다. 고칠 때도 바꾸지 못한다.
+  const at = editing?.at ?? nowText()
+  const found = useRate()
+  // 고칠 때는 그때 적힌 환율을 그대로 쓴다.
+  const keptRate = isUsd && editing ? editing.rate : 0
   const dollar = keptRate || found?.won || Number(ownRate)
   const rate = isUsd ? dollar : 1
 
@@ -128,9 +126,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   else if (quantity > 0) sharesText = formatShares(quantity).replaceAll(',', '')
 
   let problem = ''
-  if (pastAt === '') problem = '언제인지 골라 주세요.'
-  else if (at > now) problem = '아직 오지 않은 시각이에요.'
-  else if (side === 'sell' && shares === 0) problem = '그때 가진 주식이 없어요.'
+  if (side === 'sell' && shares === 0) problem = '가진 주식이 없어요.'
   else if (priceValue === 0) problem = '그래프에서 본 가격을 적어 주세요.'
   else if (rate === 0)
     problem = found === undefined ? '환율을 불러오고 있어요.' : '환율을 적어 주세요.'
@@ -149,7 +145,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
     const draft = {
       symbol,
       side,
-      at: pastAt ?? nowText(),
+      at: editing?.at ?? nowText(),
       price: toMoney(priceValue),
       rate,
       quantity,
@@ -158,7 +154,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
     }
     const next = writeRecord(notebook, draft, editing?.id)
     if (!next) {
-      setReceipt('이 기록 뒤에 적은 거래와 맞지 않아요. 수량이나 시각을 확인해 주세요.')
+      setReceipt('이 기록 뒤에 적은 거래와 맞지 않아요. 금액을 확인해 주세요.')
       return
     }
     updateNotebook(() => next)
@@ -176,7 +172,6 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
         ? `${formatShares(quantity)}주를 ${formatWon(total)}에 샀다고 적었어요.`
         : `${formatSignedWon(profit)}으로 끝났어요.`,
     )
-    setPastAt(null)
     setPrice('')
     setSize(null)
     setReason('')
@@ -225,12 +220,15 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
           autoComplete="off"
           placeholder={last ? `지난번 ${formatMoney(last.price, currency)}` : '그래프에서 본 가격'}
           value={isUsd ? price : withCommas(price)}
-          aria-describedby="slip-problem"
+          aria-describedby="price-help slip-problem"
           onChange={(event) => {
             const text = event.target.value
             setPrice(isUsd ? decimalOf(text, 2) : digitsOf(text))
           }}
         />
+        <p id="price-help" className="converted">
+          현재가와 많이 다른 가격을 적으면, 나중에 맞는 가격으로 고쳐질 수 있어요.
+        </p>
         {isUsd && dollar > 0 && (
           <p className="converted">
             {priceValue > 0 && `약 ${formatWon(perShare)}, `}1달러 {formatRate(dollar)}
@@ -325,42 +323,16 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
 
       <fieldset className="field">
         <legend>언제</legend>
-        <div className="choices">
+        <div className="choices tip-row">
           <label>
-            <input
-              type="radio"
-              name="when"
-              checked={pastAt === null}
-              onChange={() => {
-                setPastAt(null)
-              }}
-            />
-            <span>지금</span>
+            <input type="radio" name="when" checked readOnly />
+            <span>{editing ? formatTime(editing.at) : '지금'}</span>
           </label>
-          <label>
-            <input
-              type="radio"
-              name="when"
-              checked={pastAt !== null}
-              onChange={() => {
-                setPastAt(now)
-              }}
-            />
-            <span>지난 시각</span>
-          </label>
+          <InfoTip label="지난 시각을 고를 수 없는 이유" trigger="지난 시각">
+            사고판 시각은 언제나 지금이에요. <strong>지금 가격으로 적어야</strong> 나중에 그 가격이
+            맞는지 확인할 수 있어서, 지난 시각은 고를 수 없어요.
+          </InfoTip>
         </div>
-        {pastAt !== null && (
-          <input
-            className="line-input"
-            type="datetime-local"
-            aria-label="사고판 시각"
-            max={now}
-            value={pastAt}
-            onChange={(event) => {
-              setPastAt(event.target.value.slice(0, 16))
-            }}
-          />
-        )}
       </fieldset>
 
       <fieldset className="field">

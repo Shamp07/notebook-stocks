@@ -958,6 +958,31 @@ shamp-badge {
   gap: 28px 24px;
 }
 
+.stock-cards li {
+  position: relative;
+}
+
+/* 이름부터 그래프까지 카드 전체가 눌린다. */
+.stock-cards li > a::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+
+.stock-cards li > a:focus-visible {
+  outline: 0;
+}
+
+.stock-cards li > a:focus-visible::after {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.stock-cards li:hover .tv-frame {
+  outline: 2px solid var(--ink);
+}
+
 .stock-cards li > a {
   display: flex;
   align-items: center;
@@ -966,7 +991,7 @@ shamp-badge {
   text-decoration: none;
 }
 
-.stock-cards li > a:hover strong {
+.stock-cards li:hover strong {
   text-decoration: underline;
 }
 
@@ -1100,10 +1125,6 @@ shamp-badge {
   font-size: 1.625rem;
 }
 
-.slip .line-input[type='datetime-local'] {
-  font-size: 1rem;
-}
-
 .slip .line-input::placeholder {
   font-size: 1.125rem;
 }
@@ -1125,7 +1146,7 @@ shamp-badge {
   gap: 4px;
 }
 
-.tip-row label {
+.tip-row > label[for] {
   font-size: 0.875rem;
 }
 
@@ -1152,6 +1173,17 @@ shamp-badge {
   background: radial-gradient(circle, var(--marker) 8px, var(--ink) 8.5px 9.5px, transparent 10px);
 }
 
+.tip .unavailable,
+.tip .unavailable:hover {
+  width: auto;
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  color: #6f7277;
+  font: inherit;
+  cursor: not-allowed;
+}
+
 .tip [role='tooltip'] {
   position: absolute;
   z-index: 30;
@@ -1165,7 +1197,18 @@ shamp-badge {
   font: 400 0.875rem/1.6 var(--printed);
 }
 
-.slip .tip [role='tooltip'] {
+.slip .tip .unavailable,
+.tip .unavailable:hover {
+  width: auto;
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  color: #6f7277;
+  font: inherit;
+  cursor: not-allowed;
+}
+
+.tip [role='tooltip'] {
   top: auto;
   bottom: 100%;
   right: 0;
