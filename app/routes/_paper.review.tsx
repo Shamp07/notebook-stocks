@@ -52,7 +52,7 @@ function GroupTable({ title, head, groups }: { title: string; head: string; grou
 }
 
 export default function Review() {
-  const { closings } = readLedger(useNotebook().records)
+  const { closings } = readLedger(useNotebook())
 
   if (closings.length === 0) {
     return (

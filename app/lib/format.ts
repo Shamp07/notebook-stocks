@@ -40,11 +40,15 @@ export function formatMoney(value: number, currency: 'KRW' | 'USD'): string {
   return `${value < 0 ? '−' : ''}$${dollar.format(Math.abs(value))}`
 }
 
-export function formatSignedMoney(value: number, currency: 'KRW' | 'USD'): string {
-  return `${value > 0 ? '+' : ''}${currency === 'KRW' && value < 0 ? '−' : ''}${formatMoney(
-    currency === 'KRW' ? Math.abs(value) : value,
-    currency,
-  )}`
+/** 소수점으로 산 주식은 넷째 자리까지, 아주 적으면 여섯째 자리까지 */
+export function formatShares(value: number): string {
+  return value.toLocaleString('ko-KR', { maximumFractionDigits: value < 0.01 ? 6 : 4 })
+}
+
+/** `2026-12-29`를 `12월 29일`로 */
+export function formatDate(date: string): string {
+  const [, month, day] = date.split('-')
+  return `${String(Number(month))}월 ${String(Number(day))}일`
 }
 
 /** `2027-01-05T10:30`을 `1월 5일 10:30`으로 */

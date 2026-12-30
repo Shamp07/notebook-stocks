@@ -7,10 +7,12 @@ import {
   createNotebook,
   type Draft,
   eraseRecord,
+  floorShares,
   lastPriceOf,
   type Notebook,
   parseNotebook,
   readLedger,
+  wonOf,
   writeRecord,
 } from './records.ts'
 import { review } from './stats.ts'
@@ -25,6 +27,7 @@ function draft(change: Partial<Draft>): Draft {
     side: 'buy',
     at: '2027-01-04T10:00',
     price: 70_000,
+    rate: 1,
     quantity: 10,
     reason: '',
     memo: '',
@@ -38,17 +41,57 @@ function write(notebook: Notebook, change: Partial<Draft>, id?: number): Noteboo
   return next
 }
 
-void test('원과 달러 지갑은 따로 계산한다', () => {
+void test('미국 주식은 그날 환율로 원 지갑에서 낸다', () => {
   let notebook = write(createNotebook(), {})
-  notebook = write(notebook, { symbol: apple, price: 199.99, quantity: 3 })
-  assert.deepEqual(readLedger(notebook.records).cash, { KRW: 9_300_000, USD: 9_400.03 })
+  notebook = write(notebook, { symbol: apple, price: 200, rate: 1300, quantity: 0.5 })
+  assert.equal(readLedger(notebook).cash, 9_170_000)
+  notebook = write(notebook, {
+    symbol: apple,
+    side: 'sell',
+    at: '2027-01-05T10:00',
+    price: 200,
+    rate: 1400,
+    quantity: 0.5,
+  })
+  assert.equal(readLedger(notebook).closings[0]?.profit, 10_000)
+})
+
+void test('원으로 적은 금액은 살 수 있는 주식 수로 바뀐다', () => {
+  assert.equal(floorShares(100_000 / 70_000, samsung), 1)
+  assert.equal(floorShares(50_000 / 70_000, samsung), 0)
+  const quantity = floorShares(100_000 / (343.41 * 1334.37), apple)
+  assert.equal(wonOf({ price: 343.41, rate: 1334.37, quantity }), 100_000)
+})
+
+void test('소수점 주식을 나눠 팔아도 금액과 수량이 남거나 모자라지 않는다', () => {
+  const us = { symbol: apple, price: 343.41, rate: 1334.37 }
+  let notebook = write(createNotebook(), { ...us, quantity: 0.1 })
+  notebook = write(notebook, { ...us, quantity: 0.2 })
+  notebook = write(notebook, { ...us, side: 'sell', at: '2027-01-05T10:00', quantity: 0.15 })
+  notebook = write(notebook, { ...us, side: 'sell', at: '2027-01-06T10:00', quantity: 0.15 })
+  const { cash, holdings, closings } = readLedger(notebook)
+  assert.deepEqual(holdings, [])
+  assert.equal(
+    closings.reduce((sum, { profit }) => sum + profit, 0),
+    cash - notebook.start,
+  )
+})
+
+void test('달러 지갑이 있던 첫 버전의 공책을 원으로 옮긴다', () => {
+  const record = { id: 1, symbol: apple, side: 'buy', at: '2026-12-30T12:50', reason: '', memo: '' }
+  const old = { version: 1, name: '민지', prices: {}, added: [] }
+  const full = { ...old, records: [{ ...record, price: 100, quantity: 100 }] }
+  const moved = parseNotebook(JSON.stringify(full))
+  assert.equal(moved?.start, 23_343_701)
+  assert.equal(readLedger(moved).isValid, true)
+  assert.equal(parseNotebook(JSON.stringify({ ...old, records: [] }))?.start, 10_000_000)
 })
 
 void test('먼저 산 것부터 판 것으로 보고 손익을 나눈다', () => {
   let notebook = write(createNotebook(), { reason: '뉴스를 보고' })
   notebook = write(notebook, { at: '2027-01-05T10:00', price: 80_000, reason: '그냥 느낌으로' })
   notebook = write(notebook, { side: 'sell', at: '2027-01-06T10:00', price: 75_000, quantity: 15 })
-  const { closings, holdings } = readLedger(notebook.records)
+  const { closings, holdings } = readLedger(notebook)
   assert.deepEqual(
     closings.map(({ quantity, profit }) => [quantity, profit]),
     [
@@ -56,7 +99,7 @@ void test('먼저 산 것부터 판 것으로 보고 손익을 나눈다', () =>
       [5, -25_000],
     ],
   )
-  assert.deepEqual(holdings, [{ symbol: samsung, quantity: 5, cost: 400_000 }])
+  assert.deepEqual(holdings, [{ symbol: samsung, quantity: 5, cost: 400_000, rate: 1 }])
 
   const { total, byReason, averageDays } = review(closings)
   assert.equal(total.count, 2)
@@ -79,7 +122,7 @@ void test('돈이나 주식이 모자라면 적지 않는다', () => {
 
 void test('지난 시각에 끼워 적으면 뒤의 기록까지 맞아야 한다', () => {
   let notebook = write(createNotebook(), { at: '2027-01-10T10:00', quantity: 100 })
-  assert.equal(availableCash(notebook.records, 'KRW', '2027-01-05T10:00'), 3_000_000)
+  assert.equal(availableCash(notebook, '2027-01-05T10:00'), 3_000_000)
   assert.equal(availableShares(notebook.records, samsung, '2027-01-05T10:00'), 0)
   assert.equal(availableShares(notebook.records, samsung, '2027-01-11T10:00'), 100)
   assert.equal(writeRecord(notebook, draft({ at: '2027-01-05T10:00', quantity: 50 })), null)
@@ -93,7 +136,7 @@ void test('고치고 지울 때도 뒤의 판 기록과 맞아야 한다', () =>
   assert.equal(eraseRecord(notebook, 1), null)
   assert.equal(writeRecord(notebook, draft({ quantity: 5 }), 1), null)
   notebook = write(notebook, { price: 60_000 }, 1)
-  assert.equal(readLedger(notebook.records).closings[0]?.profit, 100_000)
+  assert.equal(readLedger(notebook).closings[0]?.profit, 100_000)
   const erased = eraseRecord(notebook, 2)
   assert.equal(erased?.records.length, 1)
 })

@@ -1,6 +1,7 @@
 import { type SyntheticEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
+import { formatShares } from '../lib/format'
 import { readLedger } from '../notebook/records'
 import { codeOf, exchanges, isSymbol, type Market, marketOf, pathOf } from '../notebook/stocks'
 import { stocksOf, updateNotebook, useNotebook } from '../notebook/store'
@@ -101,7 +102,7 @@ export default function MarketPage() {
   const [market, setMarket] = useState<Market>('us')
   const [query, setQuery] = useState('')
 
-  const { holdings } = readLedger(notebook.records)
+  const { holdings } = readLedger(notebook)
   const word = query.trim().toLowerCase()
   const rows = stocksOf(notebook).filter(({ symbol, name }) =>
     word
@@ -151,7 +152,7 @@ export default function MarketPage() {
               <Link to={pathOf(symbol)}>
                 <strong>{name}</strong>
                 <small>{codeOf(symbol)}</small>
-                {held > 0 && <mark>{held}주 보유</mark>}
+                {held > 0 && <mark>{formatShares(held)}주 보유</mark>}
               </Link>
               {marketOf(symbol) === 'us' && (
                 <TradingViewChart symbol={symbol} name={name} size="mini" />

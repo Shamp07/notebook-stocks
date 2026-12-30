@@ -1,10 +1,20 @@
 import { type SyntheticEvent, useState } from 'react'
 import { Link } from 'react-router'
 
-import { formatMoney, formatNumber, formatSignedMoney } from '../lib/format'
+import { InfoTip } from '../components/InfoTip'
+import {
+  formatDate,
+  formatMoney,
+  formatNumber,
+  formatShares,
+  formatSignedWon,
+  formatWon,
+} from '../lib/format'
+import { formatRate, useRate } from './exchange'
 import {
   availableCash,
   availableShares,
+  floorShares,
   lastPriceOf,
   MEMO_MAX,
   type Notebook,
@@ -13,22 +23,52 @@ import {
   type Side,
   toMoney,
   type TradeRecord,
+  wonOf,
   writeRecord,
 } from './records'
 import { currencyOf } from './stocks'
 import { nowText, updateNotebook } from './store'
 
-const amounts = {
-  KRW: [
-    { label: '10만 원', value: 100_000 },
-    { label: '50만 원', value: 500_000 },
-    { label: '100만 원', value: 1_000_000 },
-  ],
-  USD: [
-    { label: '$100', value: 100 },
-    { label: '$500', value: 500 },
-    { label: '$1,000', value: 1_000 },
-  ],
+const amounts = [
+  { label: '10만 원', value: 100_000 },
+  { label: '50만 원', value: 500_000 },
+  { label: '100만 원', value: 1_000_000 },
+]
+
+/** 얼마어치인지 원으로 적었는지, 몇 주인지 적었는지 */
+interface Size {
+  unit: 'won' | 'shares'
+  text: string
+}
+
+function digitsOf(text: string): string {
+  return text.replace(/\D/g, '').replace(/^0+/, '').slice(0, 10)
+}
+
+function decimalOf(text: string, places: number): string {
+  const [whole = '', ...rest] = text.replace(/[^\d.]/g, '').split('.')
+  const head = whole.slice(0, 7)
+  return rest.length > 0 ? `${head}.${rest.join('').slice(0, places)}` : head
+}
+
+function withCommas(digits: string): string {
+  return digits && formatNumber(Number(digits))
+}
+
+/** 가격을 그래프의 어디에서 읽는지 */
+function PriceGuide({ isUsd }: { isUsd: boolean }) {
+  if (!isUsd) {
+    return (
+      <>네이버 증권이나 TradingView에서 종목 이름 바로 아래에 가장 크게 적힌 숫자가 현재가예요.</>
+    )
+  }
+  return (
+    <>
+      그래프 <strong>오른쪽 가격 눈금에 초록이나 빨강으로 칠해진 숫자</strong>가 현재가예요. K나 M이
+      붙은 숫자는 거래량이고, 보라색 ‘오버나잇’은 정규장이 아닌 밤사이 가격이에요. 왼쪽 위의{' '}
+      <strong>‘종’</strong> 옆에도 현재가가 나오지만, 그래프를 짚으면 그 시각의 가격으로 바뀌어요.
+    </>
+  )
 }
 
 interface Props {
@@ -43,6 +83,7 @@ interface Props {
 
 export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }: Props) {
   const currency = currencyOf(symbol)
+  const isUsd = currency === 'USD'
   // 고칠 때는 그 기록이 없던 것으로 보고 남은 돈과 주식을 센다.
   const others = notebook.records.filter((record) => record.id !== editing?.id)
 
@@ -50,34 +91,55 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   /** null이면 적는 순간의 시각 */
   const [pastAt, setPastAt] = useState<string | null>(editing?.at ?? null)
   const [price, setPrice] = useState(editing ? String(editing.price) : '')
-  /** null이면 사기는 1주, 팔기는 전부 */
-  const [quantityText, setQuantityText] = useState<string | null>(
-    editing ? String(editing.quantity) : null,
+  /** null이면 사기는 비어 있고, 팔기는 전부 */
+  const [size, setSize] = useState<Size | null>(
+    editing ? { unit: 'shares', text: String(editing.quantity) } : null,
   )
+  /** 환율을 불러오지 못했을 때 직접 적은 값 */
+  const [ownRate, setOwnRate] = useState('')
   const [reason, setReason] = useState(editing?.reason ?? '')
   const [memo, setMemo] = useState(editing?.memo ?? '')
   const [receipt, setReceipt] = useState('')
 
   const now = nowText()
   const at = pastAt ?? now
-  const priceValue = Number(price)
-  const hasPrice = Number.isFinite(priceValue) && priceValue > 0
+  const day = at.slice(0, 10)
+  const found = useRate(day && day < now.slice(0, 10) ? day : null)
+  // 날짜를 바꾸지 않고 고칠 때는 그때 적힌 환율을 그대로 쓴다.
+  const keptRate = isUsd && editing?.at.slice(0, 10) === day ? editing.rate : 0
+  const dollar = keptRate || found?.won || Number(ownRate)
+  const rate = isUsd ? dollar : 1
+
+  const priceValue = Number(price) || 0
+  const perShare = priceValue * rate
   const shares = availableShares(others, symbol, at)
-  const cash = availableCash(others, currency, at)
-  const affordable = hasPrice ? Math.floor(cash / priceValue + 1e-9) : 0
-  const max = side === 'buy' ? affordable : shares
-  const quantity = quantityText === null ? (side === 'buy' ? 1 : shares) : Number(quantityText)
+  const cash = availableCash({ start: notebook.start, records: others }, at)
+
+  let quantity = 0
+  if (size === null) quantity = side === 'sell' ? shares : 0
+  else if (size.unit === 'shares') quantity = Number(size.text) || 0
+  else if (perShare > 0) quantity = floorShares(Number(size.text) / perShare, symbol)
+  const total = wonOf({ price: priceValue, rate, quantity })
   const last = lastPriceOf(notebook, symbol)
+
+  const wonText = size?.unit === 'won' ? size.text : total > 0 ? String(total) : ''
+  let sharesText = ''
+  if (size?.unit === 'shares') sharesText = size.text
+  else if (quantity > 0) sharesText = formatShares(quantity).replaceAll(',', '')
 
   let problem = ''
   if (pastAt === '') problem = '언제인지 골라 주세요.'
   else if (at > now) problem = '아직 오지 않은 시각이에요.'
   else if (side === 'sell' && shares === 0) problem = '그때 가진 주식이 없어요.'
-  else if (!hasPrice) problem = '그래프에서 본 가격을 적어 주세요.'
-  else if (max === 0) problem = `현금이 ${formatMoney(cash, currency)}이라 한 주도 살 수 없어요.`
-  else if (quantity > max)
-    problem = `최대 ${formatNumber(max)}주까지 ${side === 'buy' ? '살' : '팔'} 수 있어요.`
-  else if (quantity < 1) problem = '몇 주인지 적어 주세요.'
+  else if (priceValue === 0) problem = '그래프에서 본 가격을 적어 주세요.'
+  else if (rate === 0)
+    problem = found === undefined ? '환율을 불러오고 있어요.' : '환율을 적어 주세요.'
+  else if (size?.unit === 'won' && Number(size.text) > 0 && quantity === 0)
+    problem = `한 주가 ${formatWon(perShare)}이라 더 필요해요.`
+  else if (quantity === 0 || total < 1) problem = '얼마어치인지 적어 주세요.'
+  else if (side === 'buy' && total > cash) problem = `지갑에는 ${formatWon(cash)}이 있어요.`
+  else if (side === 'sell' && quantity > shares)
+    problem = `가진 ${formatShares(shares)}주, ${formatWon(perShare * shares)}어치까지 팔 수 있어요.`
 
   const verb = side === 'buy' ? '샀다' : '팔았다'
 
@@ -89,6 +151,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
       side,
       at: pastAt ?? nowText(),
       price: toMoney(priceValue),
+      rate,
       quantity,
       reason,
       memo,
@@ -105,17 +168,17 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
     }
 
     const id = next.records.at(-1)?.id
-    const profit = readLedger(next.records)
+    const profit = readLedger(next)
       .closings.filter(({ sell }) => sell.id === id)
       .reduce((sum, closing) => sum + closing.profit, 0)
     setReceipt(
       side === 'buy'
-        ? `${formatNumber(quantity)}주 샀다고 적었어요.`
-        : `${formatSignedMoney(profit, currency)}으로 끝났어요.`,
+        ? `${formatShares(quantity)}주를 ${formatWon(total)}에 샀다고 적었어요.`
+        : `${formatSignedWon(profit)}으로 끝났어요.`,
     )
     setPastAt(null)
     setPrice('')
-    setQuantityText(null)
+    setSize(null)
     setReason('')
     setMemo('')
   }
@@ -140,7 +203,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
               onChange={() => {
                 setSide(value)
                 setReason('')
-                if (!editing) setQuantityText(null)
+                if (!editing) setSize(null)
               }}
             />
             <span>{value === 'buy' ? '샀다' : '팔았다'}</span>
@@ -149,49 +212,89 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
       </fieldset>
 
       <div className="field">
-        <label htmlFor="price">얼마에 ({currency === 'KRW' ? '원' : '달러'})</label>
+        <div className="tip-row">
+          <label htmlFor="price">1주에 얼마 ({isUsd ? '달러' : '원'})</label>
+          <InfoTip label="현재가를 어디서 보는지">
+            <PriceGuide isUsd={isUsd} />
+          </InfoTip>
+        </div>
         <input
           id="price"
           className="line-input written"
           inputMode="decimal"
           autoComplete="off"
           placeholder={last ? `지난번 ${formatMoney(last.price, currency)}` : '그래프에서 본 가격'}
-          value={price}
+          value={isUsd ? price : withCommas(price)}
           aria-describedby="slip-problem"
           onChange={(event) => {
             const text = event.target.value
-            setPrice(
-              currency === 'KRW'
-                ? text.replace(/\D/g, '').slice(0, 9)
-                : (/^\d{0,7}(?:\.\d{0,2})?/.exec(text.replace(/[^\d.]/g, ''))?.[0] ?? ''),
-            )
+            setPrice(isUsd ? decimalOf(text, 2) : digitsOf(text))
           }}
         />
+        {isUsd && dollar > 0 && (
+          <p className="converted">
+            {priceValue > 0 && `약 ${formatWon(perShare)}, `}1달러 {formatRate(dollar)}
+            {!keptRate && found && ` (${formatDate(found.date)})`}
+          </p>
+        )}
+        {isUsd && found === null && !keptRate && (
+          <label className="own-rate">
+            환율을 불러오지 못했어요. 1달러에 몇 원인가요?
+            <input
+              className="line-input written"
+              inputMode="decimal"
+              autoComplete="off"
+              value={ownRate}
+              onChange={(event) => {
+                setOwnRate(decimalOf(event.target.value, 2))
+              }}
+            />
+          </label>
+        )}
       </div>
 
       <div className="field">
-        <label htmlFor="quantity">몇 주</label>
+        <label htmlFor="amount">얼마어치 (원)</label>
         <input
-          id="quantity"
+          id="amount"
           className="line-input written"
           inputMode="numeric"
           autoComplete="off"
-          value={quantityText ?? String(quantity)}
+          placeholder={side === 'buy' ? '예: 100,000' : ''}
+          value={withCommas(wonText)}
           aria-describedby="slip-problem"
           onChange={(event) => {
-            setQuantityText(event.target.value.replace(/\D/g, '').slice(0, 7))
+            setSize({ unit: 'won', text: digitsOf(event.target.value) })
           }}
         />
+        <p className="converted shares">
+          <label>
+            <span className="visually-hidden">몇 주</span>
+            <input
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              value={sharesText}
+              aria-describedby="slip-problem"
+              onChange={(event) => {
+                const text = event.target.value
+                setSize({ unit: 'shares', text: isUsd ? decimalOf(text, 8) : digitsOf(text) })
+              }}
+            />
+            주
+          </label>
+          {dollar > 0 && total > 0 && <span>약 {formatMoney(total / dollar, 'USD')}</span>}
+        </p>
         <div className="portions">
           {side === 'buy' &&
-            amounts[currency].map(({ label, value }) => (
+            amounts.map(({ label, value }) => (
               <button
                 key={label}
                 type="button"
                 aria-label={`${label}어치`}
-                disabled={!hasPrice || value < priceValue || value > cash}
+                disabled={value > cash}
                 onClick={() => {
-                  setQuantityText(String(Math.floor(value / priceValue + 1e-9)))
+                  setSize({ unit: 'won', text: String(value) })
                 }}
               >
                 {label}
@@ -200,9 +303,9 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
           {side === 'sell' && (
             <button
               type="button"
-              disabled={max < 2}
+              disabled={floorShares(shares / 2, symbol) === 0}
               onClick={() => {
-                setQuantityText(String(Math.floor(max / 2)))
+                setSize({ unit: 'shares', text: String(floorShares(shares / 2, symbol)) })
               }}
             >
               절반
@@ -210,9 +313,9 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
           )}
           <button
             type="button"
-            disabled={max === 0}
+            disabled={side === 'buy' ? cash === 0 : shares === 0}
             onClick={() => {
-              setQuantityText(String(max))
+              setSize(side === 'buy' ? { unit: 'won', text: String(cash) } : null)
             }}
           >
             전부
@@ -292,9 +395,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
 
       <p className="slip-total">
         <span>{side === 'buy' ? '낸 돈' : '받은 돈'}</span>
-        <span className="written">
-          {formatMoney(hasPrice ? toMoney(priceValue * quantity) : 0, currency)}
-        </span>
+        <span className="written">{formatWon(total)}</span>
       </p>
       <p id="slip-problem" className="slip-problem">
         {receipt ? '' : problem}

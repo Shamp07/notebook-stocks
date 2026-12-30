@@ -1,11 +1,19 @@
 /**
  * 사용자가 그래프를 보고 직접 적은 매매 기록.
  * 돈, 보유 주식, 손익은 저장하지 않고 기록을 시간순으로 다시 읽어 계산한다.
+ * 지갑은 원 하나다. 미국 주식은 사고판 날의 환율로 원으로 바꾼다.
  * 팔 때는 먼저 산 것부터 판 것으로 본다.
  */
-import { type Currency, currencyOf, isSymbol, type Stock } from './stocks.ts'
+import { currencyOf, isSymbol, marketOf, type Stock } from './stocks.ts'
 
-export const START_CASH: Record<Currency, number> = { KRW: 10_000_000, USD: 10_000 }
+export const START_CASH = 10_000_000
+
+/**
+ * 첫 버전(2026-12-30)에는 1만 달러 지갑이 따로 있었고 환율을 적지 않았다.
+ * 그때 적은 미국 주식은 그날의 환율로 바꾼다.
+ */
+const V1_USD_CASH = 10_000
+const V1_RATE = 1334.37
 export const MEMO_MAX = 300
 export const NAME_MAX = 12
 
@@ -22,7 +30,11 @@ export interface TradeRecord {
   side: Side
   /** 사용자가 있는 곳의 시각. `2027-01-05T10:30` */
   at: string
+  /** 1주 가격. 국내는 원, 미국은 달러 */
   price: number
+  /** 1달러에 몇 원인지. 국내 주식은 1 */
+  rate: number
+  /** 미국 주식은 소수점으로도 산다. */
   quantity: number
   reason: string
   memo: string
@@ -36,8 +48,10 @@ export interface PriceNote {
 }
 
 export interface Notebook {
-  version: 1
+  version: 2
   name: string
+  /** 처음에 가지고 시작한 원 */
+  start: number
   records: TradeRecord[]
   /** 보유 종목 옆에 적어 둔 지금 가격 */
   prices: Record<string, PriceNote>
@@ -45,7 +59,7 @@ export interface Notebook {
   added: Stock[]
 }
 
-/** 산 기록 하나와 판 기록 하나가 만난 부분 */
+/** 산 기록 하나와 판 기록 하나가 만난 부분. 금액은 원 */
 export interface Closing {
   buy: TradeRecord
   sell: TradeRecord
@@ -57,16 +71,20 @@ export interface Closing {
 interface Lot {
   record: TradeRecord
   left: number
+  /** 남은 주식을 사는 데 쓴 원 */
+  cost: number
 }
 
 export interface Holding {
   symbol: string
   quantity: number
   cost: number
+  /** 마지막으로 살 때의 환율 */
+  rate: number
 }
 
 export interface Ledger {
-  cash: Record<Currency, number>
+  cash: number
   holdings: Holding[]
   closings: Closing[]
   /** 어느 시점에도 돈이나 주식이 모자라지 않으면 true */
@@ -74,59 +92,74 @@ export interface Ledger {
 }
 
 export function createNotebook(): Notebook {
-  return { version: 1, name: '', records: [], prices: {}, added: [] }
+  return { version: 2, name: '', start: START_CASH, records: [], prices: {}, added: [] }
 }
 
-/** 달러는 센트까지 맞춘다. */
+/** 가격은 센트까지 맞춘다. */
 export function toMoney(value: number): number {
   return Math.round(value * 100) / 100
+}
+
+/** 덧셈과 뺄셈에서 생기는 소수 오차를 지운다. */
+function tidyShares(value: number): number {
+  return Math.round(value * 1e8) / 1e8
+}
+
+/** 살 수 있게 내린 주식 수. 국내는 한 주씩, 미국은 소수점 여덟째 자리까지 */
+export function floorShares(value: number, symbol: string): number {
+  if (marketOf(symbol) === 'kr') return Math.floor(value + 1e-9)
+  return Math.floor(value * 1e8) / 1e8
+}
+
+/** 그 거래에 오간 원 */
+export function wonOf({ price, rate, quantity }: Pick<TradeRecord, 'price' | 'rate' | 'quantity'>) {
+  return Math.round(price * rate * quantity)
 }
 
 export function sortRecords(records: TradeRecord[]): TradeRecord[] {
   return records.toSorted((a, b) => (a.at === b.at ? a.id - b.id : a.at < b.at ? -1 : 1))
 }
 
-export function readLedger(records: TradeRecord[]): Ledger {
-  const cash = { ...START_CASH }
+export function readLedger({ start, records }: Pick<Notebook, 'start' | 'records'>): Ledger {
+  let cash = start
   const lots = new Map<string, Lot[]>()
   const closings: Closing[] = []
   let isValid = true
 
   for (const record of sortRecords(records)) {
-    const currency = currencyOf(record.symbol)
-    const amount = toMoney(record.price * record.quantity)
     const own = lots.get(record.symbol) ?? []
     lots.set(record.symbol, own)
 
     if (record.side === 'buy') {
-      cash[currency] = toMoney(cash[currency] - amount)
-      own.push({ record, left: record.quantity })
-      if (cash[currency] < 0) isValid = false
+      cash -= wonOf(record)
+      own.push({ record, left: record.quantity, cost: wonOf(record) })
+      if (cash < 0) isValid = false
       continue
     }
 
-    cash[currency] = toMoney(cash[currency] + amount)
+    cash += wonOf(record)
     let rest = record.quantity
+    let income = wonOf(record)
     for (const lot of own) {
       const quantity = Math.min(rest, lot.left)
       if (quantity === 0) continue
-      lot.left -= quantity
-      rest -= quantity
-      closings.push({
-        buy: lot.record,
-        sell: record,
-        quantity,
-        cost: toMoney(lot.record.price * quantity),
-        profit: toMoney((record.price - lot.record.price) * quantity),
-      })
+      // 나눈 금액을 모두 더하면 처음 금액과 같도록 마지막 조각은 남은 만큼으로 한다.
+      const cost = quantity === lot.left ? lot.cost : Math.round((lot.cost * quantity) / lot.left)
+      const part = quantity === rest ? income : Math.round((income * quantity) / rest)
+      lot.left = tidyShares(lot.left - quantity)
+      lot.cost -= cost
+      rest = tidyShares(rest - quantity)
+      income -= part
+      closings.push({ buy: lot.record, sell: record, quantity, cost, profit: part - cost })
     }
     if (rest > 0) isValid = false
   }
 
   const holdings = [...lots].flatMap(([symbol, own]) => {
-    const quantity = own.reduce((sum, lot) => sum + lot.left, 0)
-    const cost = toMoney(own.reduce((sum, lot) => sum + lot.left * lot.record.price, 0))
-    return quantity > 0 ? [{ symbol, quantity, cost }] : []
+    const quantity = tidyShares(own.reduce((sum, lot) => sum + lot.left, 0))
+    const cost = own.reduce((sum, lot) => sum + lot.cost, 0)
+    const rate = own.at(-1)?.record.rate ?? 1
+    return quantity > 0 ? [{ symbol, quantity, cost, rate }] : []
   })
   return { cash, holdings, closings, isValid }
 }
@@ -145,17 +178,18 @@ function lowestSince(
   let lowest = Infinity
   for (const record of sortRecords(records)) {
     if (record.at > at) lowest = Math.min(lowest, running)
-    running = toMoney(running + changeOf(record))
+    running = tidyShares(running + changeOf(record))
   }
   return Math.max(0, Math.min(lowest, running))
 }
 
-export function availableCash(records: TradeRecord[], currency: Currency, at: string): number {
-  return lowestSince(records, at, START_CASH[currency], (record) => {
-    if (currencyOf(record.symbol) !== currency) return 0
-    const amount = toMoney(record.price * record.quantity)
-    return record.side === 'buy' ? -amount : amount
-  })
+export function availableCash(
+  { start, records }: Pick<Notebook, 'start' | 'records'>,
+  at: string,
+): number {
+  return lowestSince(records, at, start, (record) =>
+    record.side === 'buy' ? -wonOf(record) : wonOf(record),
+  )
 }
 
 export function availableShares(records: TradeRecord[], symbol: string, at: string): number {
@@ -166,17 +200,22 @@ export function availableShares(records: TradeRecord[], symbol: string, at: stri
 }
 
 function withRecords(notebook: Notebook, records: TradeRecord[]): Notebook | null {
-  return readLedger(records).isValid ? { ...notebook, records } : null
+  const next = { ...notebook, records }
+  return readLedger(next).isValid ? next : null
 }
 
-function isDraft({ symbol, at, price, quantity }: Draft): boolean {
+function isDraft({ symbol, at, price, rate, quantity }: Draft): boolean {
   return (
     isSymbol(symbol) &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at) &&
     Number.isFinite(price) &&
     price > 0 &&
-    Number.isInteger(quantity) &&
-    quantity > 0
+    Number.isFinite(rate) &&
+    (currencyOf(symbol) === 'USD' ? rate > 0 : rate === 1) &&
+    Number.isFinite(quantity) &&
+    (marketOf(symbol) === 'us' || Number.isInteger(quantity)) &&
+    quantity > 0 &&
+    wonOf({ price, rate, quantity }) >= 1
   )
 }
 
@@ -222,6 +261,7 @@ function isRecord(value: unknown): value is TradeRecord {
     (value.side === 'buy' || value.side === 'sell') &&
     typeof value.at === 'string' &&
     typeof value.price === 'number' &&
+    typeof value.rate === 'number' &&
     typeof value.quantity === 'number' &&
     typeof value.reason === 'string' &&
     typeof value.memo === 'string' &&
@@ -230,6 +270,7 @@ function isRecord(value: unknown): value is TradeRecord {
       side: value.side,
       at: value.at,
       price: value.price,
+      rate: value.rate,
       quantity: value.quantity,
       reason: value.reason,
       memo: value.memo,
@@ -257,21 +298,37 @@ function readPrices(value: unknown): Record<string, PriceNote> {
   return prices
 }
 
+/** 첫 버전의 공책을 원 지갑 하나로 옮긴다. 가지고 있던 달러도 원으로 바꿔 더한다. */
+function upgrade(value: unknown): unknown {
+  if (!isObject(value) || value.version !== 1 || !Array.isArray(value.records)) return value
+  let hasUsd = false
+  const records = value.records.map((record: unknown) => {
+    if (!isObject(record) || typeof record.symbol !== 'string') return record
+    const isUsd = currencyOf(record.symbol) === 'USD'
+    hasUsd ||= isUsd
+    return { ...record, rate: isUsd ? V1_RATE : 1 }
+  })
+  // 센트를 원으로 바꾸며 생기는 1원 안팎의 차이로 돈이 모자라지 않게 기록 수만큼 더한다.
+  const start = START_CASH + (hasUsd ? Math.round(V1_USD_CASH * V1_RATE) + records.length : 0)
+  return { ...value, version: 2, start, records }
+}
+
 export function parseNotebook(text: string | null): Notebook | null {
   if (text === null) return null
   try {
-    const value: unknown = JSON.parse(text)
+    const value = upgrade(JSON.parse(text))
     if (
       isObject(value) &&
-      value.version === 1 &&
+      value.version === 2 &&
       typeof value.name === 'string' &&
+      typeof value.start === 'number' &&
       Array.isArray(value.records) &&
       value.records.every(isRecord) &&
       Array.isArray(value.added) &&
       value.added.every(isStock)
     ) {
-      const { name, records, added } = value
-      return { version: 1, name, records, prices: readPrices(value.prices), added }
+      const { name, start, records, added } = value
+      return { version: 2, name, start, records, prices: readPrices(value.prices), added }
     }
   } catch {
     // 깨진 기록은 없는 것으로 본다.

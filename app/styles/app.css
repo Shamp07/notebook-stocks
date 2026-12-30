@@ -1116,6 +1116,98 @@ shamp-badge {
   font-size: 0.875rem;
 }
 
+/* i 표시와 설명 */
+
+.tip-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tip-row label {
+  font-size: 0.875rem;
+}
+
+.dateline dl > .tip-row {
+  align-items: center;
+}
+
+.tip {
+  display: inline-grid;
+}
+
+.tip button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: radial-gradient(circle, transparent 8px, var(--ink) 8.5px 9.5px, transparent 10px);
+  font: 600 0.75rem/1 var(--printed);
+}
+
+.tip button:hover {
+  background: radial-gradient(circle, var(--marker) 8px, var(--ink) 8.5px 9.5px, transparent 10px);
+}
+
+.tip [role='tooltip'] {
+  position: absolute;
+  z-index: 30;
+  top: 100%;
+  left: 0;
+  width: max-content;
+  max-width: min(300px, 100vw - 64px);
+  padding: 12px 14px;
+  background: var(--ink);
+  color: #fff;
+  font: 400 0.875rem/1.6 var(--printed);
+}
+
+.slip .tip [role='tooltip'] {
+  top: auto;
+  bottom: 100%;
+  right: 0;
+  width: auto;
+}
+
+.converted {
+  margin-top: 6px;
+  color: var(--pencil);
+  font-size: 0.875rem;
+}
+
+.converted.shares {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.converted input {
+  width: 6.5em;
+  height: 32px;
+  margin-right: 4px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px dashed var(--pencil);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+}
+
+.own-rate {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.875rem;
+}
+
+.unit-price {
+  white-space: nowrap;
+  color: var(--pencil);
+  font-size: 0.875rem;
+}
+
 .reasons {
   gap: 0 12px;
   margin-bottom: 8px;
@@ -1351,7 +1443,7 @@ dialog form {
     display: none !important;
   }
 
-  .dateline dt {
+  .dateline:not(.wallets) dt {
     display: none;
   }
 

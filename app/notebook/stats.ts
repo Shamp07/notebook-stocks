@@ -19,7 +19,7 @@ function hourLabel(at: string): string {
 }
 
 function summarize(label: string, closings: Closing[]): Group {
-  const ratios = closings.map(({ profit, cost }) => profit / cost)
+  const ratios = closings.map(({ profit, cost }) => (cost > 0 ? profit / cost : 0))
   return {
     label,
     count: closings.length,

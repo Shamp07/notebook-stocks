@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Change } from '../components/Change'
-import { formatMoney, formatNumber, formatSignedMoney, formatTime } from '../lib/format'
+import { formatShares, formatSignedWon, formatTime } from '../lib/format'
+import { useRate } from '../notebook/exchange'
 import {
   type Closing,
   createNotebook,
@@ -14,6 +15,7 @@ import {
   type TradeRecord,
 } from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
+import { TradeText } from '../notebook/TradeText'
 import { nameOf, updateNotebook, useNotebook } from '../notebook/store'
 import type { Route } from './+types/_paper.journal'
 
@@ -23,17 +25,22 @@ interface ResultProps {
   notebook: Notebook
   record: TradeRecord
   closings: Closing[]
+  /** 지금 1달러에 몇 원인지 */
+  dollar: number | undefined
 }
 
 /** 그 거래가 어떻게 됐는지 한 줄로 */
-function Result({ notebook, record, closings }: ResultProps) {
+function Result({ notebook, record, closings, dollar }: ResultProps) {
   const own = closings.filter(({ buy, sell }) => buy.id === record.id || sell.id === record.id)
   const profit = own.reduce((sum, closing) => sum + closing.profit, 0)
   const cost = own.reduce((sum, closing) => sum + closing.cost, 0)
-  const left = record.quantity - own.reduce((sum, closing) => sum + closing.quantity, 0)
+  const left = Number(
+    (record.quantity - own.reduce((sum, closing) => sum + closing.quantity, 0)).toFixed(8),
+  )
+  const rate = currencyOf(record.symbol) === 'USD' ? (dollar ?? record.rate) : 1
   const last = lastPriceOf(notebook, record.symbol)
   const change = own.length > 0 && (
-    <Change amount={formatSignedMoney(profit, currencyOf(record.symbol))} ratio={profit / cost} />
+    <Change amount={formatSignedWon(profit)} ratio={cost > 0 ? profit / cost : 0} />
   )
 
   if (record.side === 'sell') return <>이 거래로 {change}</>
@@ -43,8 +50,10 @@ function Result({ notebook, record, closings }: ResultProps) {
       {change && left > 0 && ', '}
       {left > 0 && (
         <>
-          {formatNumber(left)}주는 아직 가지고 있다{' '}
-          {last && last.at > record.at && <Change ratio={last.price / record.price - 1} />}
+          {formatShares(left)}주는 아직 가지고 있다{' '}
+          {last && last.at > record.at && (
+            <Change ratio={(last.price * rate) / (record.price * record.rate) - 1} />
+          )}
         </>
       )}
     </>
@@ -54,7 +63,8 @@ function Result({ notebook, record, closings }: ResultProps) {
 export default function Journal() {
   const notebook = useNotebook()
   const { records } = notebook
-  const { closings } = readLedger(records)
+  const { closings } = readLedger(notebook)
+  const today = useRate()
   const [target, setTarget] = useState<TradeRecord | null>(null)
   const eraseRef = useRef<HTMLDialogElement>(null)
   const resetRef = useRef<HTMLDialogElement>(null)
@@ -76,18 +86,13 @@ export default function Journal() {
             {sortRecords(records)
               .toReversed()
               .map((record) => {
-                const isBuy = record.side === 'buy'
                 return (
                   <li key={record.id}>
                     <span className="journal-day">{formatTime(record.at)}</span>
                     <div>
                       <p className="journal-trade">
                         <Link to={pathOf(record.symbol)}>{nameOf(notebook, record.symbol)}</Link>{' '}
-                        {formatNumber(record.quantity)}주를{' '}
-                        {formatMoney(record.price, currencyOf(record.symbol))}에{' '}
-                        <strong className={`pen ${isBuy ? 'up' : 'down'}`}>
-                          {isBuy ? '샀다' : '팔았다'}
-                        </strong>
+                        <TradeText record={record} />
                       </p>
                       {(record.reason || record.memo) && (
                         <p className="journal-memo written">
@@ -95,7 +100,12 @@ export default function Journal() {
                         </p>
                       )}
                       <p className="journal-result">
-                        <Result notebook={notebook} record={record} closings={closings} />
+                        <Result
+                          notebook={notebook}
+                          record={record}
+                          closings={closings}
+                          dollar={today?.won}
+                        />
                       </p>
                     </div>
                     <div className="journal-tools">

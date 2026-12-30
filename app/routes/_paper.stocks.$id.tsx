@@ -1,10 +1,12 @@
 import { data, Link, useNavigate, useSearchParams } from 'react-router'
 
 import { Change } from '../components/Change'
-import { formatMoney, formatNumber, formatSignedMoney, formatTime } from '../lib/format'
-import { lastPriceOf, readLedger, sortRecords } from '../notebook/records'
+import { formatMoney, formatShares, formatSignedWon, formatTime, formatWon } from '../lib/format'
+import { useRate } from '../notebook/exchange'
+import { lastPriceOf, readLedger, sortRecords, wonOf } from '../notebook/records'
 import { RecordSlip } from '../notebook/RecordSlip'
 import { codeOf, currencyOf, symbolFromPath } from '../notebook/stocks'
+import { TradeText } from '../notebook/TradeText'
 import { nameOf, useNotebook } from '../notebook/store'
 import { StockChart } from '../notebook/StockChart'
 import type { Route } from './+types/_paper.stocks.$id'
@@ -27,8 +29,11 @@ export default function StockPage({ loaderData }: Route.ComponentProps) {
   const own = sortRecords(notebook.records.filter((record) => record.symbol === symbol))
   const editing = own.find((record) => String(record.id) === params.get('edit'))
   const side = params.get('side') === 'sell' ? 'sell' : 'buy'
-  const holding = readLedger(notebook.records).holdings.find((item) => item.symbol === symbol)
+  const holding = readLedger(notebook).holdings.find((item) => item.symbol === symbol)
   const last = lastPriceOf(notebook, symbol)
+  const today = useRate()
+  const rate = currency === 'USD' ? (today?.won ?? holding?.rate ?? 1) : 1
+  const value = holding && last ? wonOf({ price: last.price, rate, quantity: holding.quantity }) : 0
 
   return (
     <>
@@ -59,21 +64,18 @@ export default function StockPage({ loaderData }: Route.ComponentProps) {
               <dl className="form-lines">
                 <div>
                   <dt>수량</dt>
-                  <dd>{formatNumber(holding.quantity)}주</dd>
+                  <dd>{formatShares(holding.quantity)}주</dd>
                 </div>
                 <div>
                   <dt>평균 산 가격</dt>
-                  <dd>{formatMoney(holding.cost / holding.quantity, currency)}</dd>
+                  <dd>{formatWon(holding.cost / holding.quantity)}</dd>
                 </div>
                 <div>
                   <dt>마지막에 적은 {formatMoney(last.price, currency)}이면</dt>
                   <dd>
                     <Change
-                      amount={formatSignedMoney(
-                        last.price * holding.quantity - holding.cost,
-                        currency,
-                      )}
-                      ratio={(last.price * holding.quantity) / holding.cost - 1}
+                      amount={formatSignedWon(value - holding.cost)}
+                      ratio={value / holding.cost - 1}
                     />
                   </dd>
                 </div>
@@ -89,10 +91,7 @@ export default function StockPage({ loaderData }: Route.ComponentProps) {
                   <li key={record.id}>
                     <span>{formatTime(record.at)}</span>
                     <span>
-                      {formatNumber(record.quantity)}주를 {formatMoney(record.price, currency)}에{' '}
-                      <strong className={`pen ${record.side === 'buy' ? 'up' : 'down'}`}>
-                        {record.side === 'buy' ? '샀다' : '팔았다'}
-                      </strong>
+                      <TradeText record={record} />
                     </span>
                   </li>
                 ))}

@@ -1,6 +1,8 @@
 import { NavLink, Outlet, useLocation } from 'react-router'
 
-import { formatMoney } from '../lib/format'
+import { InfoTip } from '../components/InfoTip'
+import { formatDate, formatMoney, formatWon } from '../lib/format'
+import { formatRate, useRate } from '../notebook/exchange'
 import { readLedger } from '../notebook/records'
 import { useNotebook } from '../notebook/store'
 
@@ -12,7 +14,8 @@ const tabs = [
 ]
 
 export default function Paper() {
-  const { cash } = readLedger(useNotebook().records)
+  const { cash } = readLedger(useNotebook())
+  const rate = useRate()
   const { pathname } = useLocation()
 
   return (
@@ -33,13 +36,25 @@ export default function Paper() {
       <div className="sheet">
         <div className="dateline wallets">
           <dl>
-            <div>
-              <dt>원 지갑</dt>
-              <dd>{formatMoney(cash.KRW, 'KRW')}</dd>
-            </div>
-            <div>
-              <dt>달러 지갑</dt>
-              <dd>{formatMoney(cash.USD, 'USD')}</dd>
+            <div className="tip-row">
+              <dt>지갑</dt>
+              <dd>{formatWon(cash)}</dd>
+              <dd>
+                <InfoTip label="달러로 얼마인지">
+                  {rate ? (
+                    <>
+                      약 <strong>{formatMoney(cash / rate.won, 'USD')}</strong>
+                      <br />
+                      1달러 {formatRate(rate.won)}, {formatDate(rate.date)}에 발표된 환율이에요.
+                      하루에 한 번 바뀌어요.
+                    </>
+                  ) : rate === undefined ? (
+                    '환율을 불러오고 있어요.'
+                  ) : (
+                    '지금은 환율을 불러오지 못했어요.'
+                  )}
+                </InfoTip>
+              </dd>
             </div>
           </dl>
         </div>
