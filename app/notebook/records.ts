@@ -199,6 +199,10 @@ export function availableShares(records: TradeRecord[], symbol: string, at: stri
   })
 }
 
+function tidy<T extends Draft>(draft: T): T {
+  return { ...draft, memo: draft.memo.trim().slice(0, MEMO_MAX) }
+}
+
 function withRecords(notebook: Notebook, records: TradeRecord[]): Notebook | null {
   const next = { ...notebook, records }
   return readLedger(next).isValid ? next : null
@@ -219,22 +223,56 @@ function isDraft({ symbol, at, price, rate, quantity }: Draft): boolean {
   )
 }
 
-/** 기록을 적거나(id 없음) 고친다. 앞뒤 기록과 맞지 않으면 null. */
-export function writeRecord(notebook: Notebook, draft: Draft, id?: number): Notebook | null {
-  if (!isDraft(draft)) return null
-  const clean = { ...draft, memo: draft.memo.trim().slice(0, MEMO_MAX) }
-  if (id !== undefined) {
-    return withRecords(
-      notebook,
-      notebook.records.map((record) => (record.id === id ? { ...clean, id } : record)),
-    )
-  }
-  const nextId = Math.max(0, ...notebook.records.map((record) => record.id)) + 1
-  return withRecords(notebook, [...notebook.records, { ...clean, id: nextId }])
+/** 적은 뒤 이만큼 지나면 가격과 금액을 고치거나 지울 수 없다. */
+export const LOCK_MINUTES = 5
+
+/** 결과를 본 뒤 산 가격을 바꾸지 못하게 잠긴 기록인지 */
+export function isLocked(record: TradeRecord, now: string): boolean {
+  return Date.parse(now) - Date.parse(record.at) > LOCK_MINUTES * 60_000
 }
 
-/** 기록을 지운다. 뒤에 판 기록이 남아 맞지 않게 되면 null. */
-export function eraseRecord(notebook: Notebook, id: number): Notebook | null {
+/** 기록을 새로 적는다. 앞뒤 기록과 맞지 않으면 null. */
+export function addRecord(notebook: Notebook, draft: Draft): Notebook | null {
+  if (!isDraft(draft)) return null
+  const id = Math.max(0, ...notebook.records.map((record) => record.id)) + 1
+  return withRecords(notebook, [...notebook.records, { ...tidy(draft), id }])
+}
+
+/** 적은 지 얼마 안 된 기록을 고친다. 시각은 바뀌지 않는다. 잠겼거나 앞뒤 기록과 맞지 않으면 null. */
+export function changeRecord(
+  notebook: Notebook,
+  id: number,
+  draft: Omit<Draft, 'at'>,
+  now: string,
+): Notebook | null {
+  const old = notebook.records.find((record) => record.id === id)
+  if (!old || isLocked(old, now)) return null
+  const next = { ...tidy({ ...draft, at: old.at }), id }
+  if (!isDraft(next)) return null
+  return withRecords(
+    notebook,
+    notebook.records.map((record) => (record.id === id ? next : record)),
+  )
+}
+
+/** 이유와 메모는 언제든 고칠 수 있다. */
+export function changeMemo(
+  notebook: Notebook,
+  id: number,
+  { reason, memo }: Pick<Draft, 'reason' | 'memo'>,
+): Notebook {
+  return {
+    ...notebook,
+    records: notebook.records.map((record) =>
+      record.id === id ? tidy({ ...record, reason, memo }) : record,
+    ),
+  }
+}
+
+/** 기록을 지운다. 잠겼거나, 뒤에 판 기록이 남아 맞지 않게 되면 null. */
+export function eraseRecord(notebook: Notebook, id: number, now: string): Notebook | null {
+  const old = notebook.records.find((record) => record.id === id)
+  if (!old || isLocked(old, now)) return null
   return withRecords(
     notebook,
     notebook.records.filter((record) => record.id !== id),

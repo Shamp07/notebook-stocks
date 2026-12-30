@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Change } from '../components/Change'
@@ -8,7 +8,9 @@ import {
   type Closing,
   createNotebook,
   eraseRecord,
+  isLocked,
   lastPriceOf,
+  LOCK_MINUTES,
   type Notebook,
   readLedger,
   sortRecords,
@@ -16,7 +18,7 @@ import {
 } from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
 import { TradeText } from '../notebook/TradeText'
-import { nameOf, updateNotebook, useNotebook } from '../notebook/store'
+import { nameOf, nowText, updateNotebook, useNotebook } from '../notebook/store'
 import type { Route } from './+types/_paper.journal'
 
 export const meta: Route.MetaFunction = () => [{ title: '매매 일지 - 공책 주식' }]
@@ -60,7 +62,22 @@ function Result({ notebook, record, closings, dollar }: ResultProps) {
   )
 }
 
+/** 화면을 켜 둔 채 시간이 지나도 잠긴 것이 보이도록 하는 지금 시각 */
+function useNow(): string {
+  const [now, setNow] = useState(nowText)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(nowText())
+    }, 10_000)
+    return () => {
+      clearInterval(timer)
+    }
+  }, [])
+  return now
+}
+
 export default function Journal() {
+  const now = useNow()
   const notebook = useNotebook()
   const { records } = notebook
   const { closings } = readLedger(notebook)
@@ -68,7 +85,7 @@ export default function Journal() {
   const [target, setTarget] = useState<TradeRecord | null>(null)
   const eraseRef = useRef<HTMLDialogElement>(null)
   const resetRef = useRef<HTMLDialogElement>(null)
-  const erased = target && eraseRecord(notebook, target.id)
+  const erased = target && eraseRecord(notebook, target.id, now)
 
   return (
     <>
@@ -109,22 +126,30 @@ export default function Journal() {
                       </p>
                     </div>
                     <div className="journal-tools">
-                      <Link to={`${pathOf(record.symbol)}?edit=${String(record.id)}`}>고치기</Link>
-                      <button
-                        className="text-button"
-                        type="button"
-                        onClick={() => {
-                          setTarget(record)
-                          eraseRef.current?.showModal()
-                        }}
-                      >
-                        지우기
-                      </button>
+                      <Link to={`${pathOf(record.symbol)}?edit=${String(record.id)}`}>
+                        {isLocked(record, now) ? '이유 고치기' : '고치기'}
+                      </Link>
+                      {!isLocked(record, now) && (
+                        <button
+                          className="text-button"
+                          type="button"
+                          onClick={() => {
+                            setTarget(record)
+                            eraseRef.current?.showModal()
+                          }}
+                        >
+                          지우기
+                        </button>
+                      )}
                     </div>
                   </li>
                 )
               })}
           </ol>
+          <p className="footnote">
+            가격과 금액은 적은 뒤 {LOCK_MINUTES}분까지만 고치거나 지울 수 있습니다. 이유는 언제든
+            고칠 수 있습니다.
+          </p>
           <button
             className="text-button"
             type="button"
@@ -142,7 +167,9 @@ export default function Journal() {
         <p>
           {erased
             ? '지운 기록은 되돌릴 수 없습니다.'
-            : '지우면 뒤에 적은 거래의 돈이나 주식이 모자라게 됩니다. 뒤의 거래부터 지워 주세요.'}
+            : target && isLocked(target, now)
+              ? `적은 지 ${String(LOCK_MINUTES)}분이 지났습니다.`
+              : '지우면 뒤에 적은 거래의 돈이나 주식이 모자라게 됩니다. 뒤의 거래부터 지워 주세요.'}
         </p>
         <form method="dialog">
           <button className="text-button" type="submit">
@@ -151,9 +178,10 @@ export default function Journal() {
           {erased && (
             <button
               className="button danger"
-              type="submit"
+              type="button"
               onClick={() => {
-                updateNotebook(() => erased)
+                eraseRef.current?.close()
+                updateNotebook((current) => eraseRecord(current, target.id, nowText()) ?? current)
               }}
             >
               지우기

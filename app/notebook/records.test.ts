@@ -2,8 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  addRecord,
   availableCash,
   availableShares,
+  changeMemo,
+  changeRecord,
   createNotebook,
   type Draft,
   eraseRecord,
@@ -13,7 +16,6 @@ import {
   parseNotebook,
   readLedger,
   wonOf,
-  writeRecord,
 } from './records.ts'
 import { review } from './stats.ts'
 import { symbolFromPath } from './stocks.ts'
@@ -35,8 +37,10 @@ function draft(change: Partial<Draft>): Draft {
   }
 }
 
-function write(notebook: Notebook, change: Partial<Draft>, id?: number): Notebook {
-  const next = writeRecord(notebook, draft(change), id)
+const soon = '2027-01-04T10:05'
+
+function write(notebook: Notebook, change: Partial<Draft>): Notebook {
+  const next = addRecord(notebook, draft(change))
   assert.ok(next)
   return next
 }
@@ -113,11 +117,11 @@ void test('먼저 산 것부터 판 것으로 보고 손익을 나눈다', () =>
 
 void test('돈이나 주식이 모자라면 적지 않는다', () => {
   const notebook = createNotebook()
-  assert.equal(writeRecord(notebook, draft({ quantity: 143 })), null)
-  assert.equal(writeRecord(notebook, draft({ side: 'sell' })), null)
-  assert.equal(writeRecord(notebook, draft({ price: 0 })), null)
-  assert.equal(writeRecord(notebook, draft({ quantity: 1.5 })), null)
-  assert.equal(writeRecord(notebook, draft({ at: '어제' })), null)
+  assert.equal(addRecord(notebook, draft({ quantity: 143 })), null)
+  assert.equal(addRecord(notebook, draft({ side: 'sell' })), null)
+  assert.equal(addRecord(notebook, draft({ price: 0 })), null)
+  assert.equal(addRecord(notebook, draft({ quantity: 1.5 })), null)
+  assert.equal(addRecord(notebook, draft({ at: '어제' })), null)
 })
 
 void test('지난 시각에 끼워 적으면 뒤의 기록까지 맞아야 한다', () => {
@@ -125,20 +129,35 @@ void test('지난 시각에 끼워 적으면 뒤의 기록까지 맞아야 한�
   assert.equal(availableCash(notebook, '2027-01-05T10:00'), 3_000_000)
   assert.equal(availableShares(notebook.records, samsung, '2027-01-05T10:00'), 0)
   assert.equal(availableShares(notebook.records, samsung, '2027-01-11T10:00'), 100)
-  assert.equal(writeRecord(notebook, draft({ at: '2027-01-05T10:00', quantity: 50 })), null)
+  assert.equal(addRecord(notebook, draft({ at: '2027-01-05T10:00', quantity: 50 })), null)
   notebook = write(notebook, { at: '2027-01-05T10:00', quantity: 40 })
   assert.equal(notebook.records.length, 2)
 })
 
 void test('고치고 지울 때도 뒤의 판 기록과 맞아야 한다', () => {
   let notebook = write(createNotebook(), {})
-  notebook = write(notebook, { side: 'sell', at: '2027-01-05T10:00' })
-  assert.equal(eraseRecord(notebook, 1), null)
-  assert.equal(writeRecord(notebook, draft({ quantity: 5 }), 1), null)
-  notebook = write(notebook, { price: 60_000 }, 1)
-  assert.equal(readLedger(notebook).closings[0]?.profit, 100_000)
-  const erased = eraseRecord(notebook, 2)
-  assert.equal(erased?.records.length, 1)
+  notebook = write(notebook, { side: 'sell', at: soon })
+  assert.equal(eraseRecord(notebook, 1, soon), null)
+  assert.equal(changeRecord(notebook, 1, draft({ quantity: 5 }), soon), null)
+  const changed = changeRecord(notebook, 1, draft({ price: 60_000 }), soon)
+  assert.ok(changed)
+  assert.equal(readLedger(changed).closings[0]?.profit, 100_000)
+  assert.equal(eraseRecord(changed, 2, soon)?.records.length, 1)
+})
+
+void test('5분이 지나면 이유만 고칠 수 있고, 시각은 언제나 그대로다', () => {
+  const late = '2027-01-04T10:06'
+  const notebook = write(createNotebook(), {})
+  const moved = changeRecord(notebook, 1, draft({ at: '2027-01-01T09:00' }), soon)
+  assert.equal(moved?.records[0]?.at, '2027-01-04T10:00')
+  assert.equal(changeRecord(notebook, 1, draft({ price: 60_000 }), late), null)
+  assert.equal(eraseRecord(notebook, 1, late), null)
+  const noted = changeMemo(notebook, 1, { reason: '뉴스를 보고', memo: ' 후회 ' })
+  assert.deepEqual(noted.records[0], {
+    ...notebook.records[0],
+    reason: '뉴스를 보고',
+    memo: '후회',
+  })
 })
 
 void test('가장 최근에 적은 가격을 안다', () => {

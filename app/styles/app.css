@@ -1112,6 +1112,14 @@ shamp-badge {
   margin-top: 0;
 }
 
+.slip > h2 + p {
+  margin-top: 10px;
+}
+
+.slip .converted + .field {
+  margin-top: 18px;
+}
+
 .slip .field {
   margin-top: 14px;
 }

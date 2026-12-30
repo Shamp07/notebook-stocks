@@ -13,10 +13,15 @@ import {
 } from '../lib/format'
 import { formatRate, useRate } from './exchange'
 import {
+  addRecord,
   availableCash,
   availableShares,
+  changeMemo,
+  changeRecord,
   floorShares,
+  isLocked,
   lastPriceOf,
+  LOCK_MINUTES,
   MEMO_MAX,
   type Notebook,
   readLedger,
@@ -25,9 +30,9 @@ import {
   toMoney,
   type TradeRecord,
   wonOf,
-  writeRecord,
 } from './records'
 import { currencyOf } from './stocks'
+import { TradeText } from './TradeText'
 import { nowText, updateNotebook } from './store'
 
 const amounts = [
@@ -103,6 +108,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   // 나중에 산 가격을 확인할 수 있도록 언제나 적는 순간의 시각으로 남긴다. 고칠 때도 바꾸지 못한다.
   const at = editing?.at ?? nowText()
   const found = useRate()
+  const isMemoOnly = editing !== undefined && isLocked(editing, nowText())
   // 고칠 때는 그때 적힌 환율을 그대로 쓴다.
   const keptRate = isUsd && editing ? editing.rate : 0
   const dollar = keptRate || found?.won || Number(ownRate)
@@ -141,18 +147,21 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
 
   const handleSubmit = (event: SyntheticEvent) => {
     event.preventDefault()
-    if (problem) return
-    const draft = {
-      symbol,
-      side,
-      at: editing?.at ?? nowText(),
-      price: toMoney(priceValue),
-      rate,
-      quantity,
-      reason,
-      memo,
+    if (editing && isMemoOnly) {
+      updateNotebook((current) => changeMemo(current, editing.id, { reason, memo }))
+      onEdited()
+      return
     }
-    const next = writeRecord(notebook, draft, editing?.id)
+    if (problem) return
+    const now = nowText()
+    if (editing && isLocked(editing, now)) {
+      setReceipt(`${String(LOCK_MINUTES)}분이 지나 이제 이유만 고칠 수 있어요.`)
+      return
+    }
+    const draft = { symbol, side, price: toMoney(priceValue), rate, quantity, reason, memo }
+    const next = editing
+      ? changeRecord(notebook, editing.id, draft, now)
+      : addRecord(notebook, { ...draft, at: now })
     if (!next) {
       setReceipt('이 기록 뒤에 적은 거래와 맞지 않아요. 금액을 확인해 주세요.')
       return
@@ -186,159 +195,175 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
         setReceipt('')
       }}
     >
-      <h2>{editing ? '기록 고치기' : '매매 쪽지'}</h2>
-      <fieldset className="choices sides">
-        <legend className="visually-hidden">샀는지 팔았는지</legend>
-        {(['buy', 'sell'] as const).map((value) => (
-          <label key={value} className={value}>
-            <input
-              type="radio"
-              name="side"
-              checked={side === value}
-              onChange={() => {
-                setSide(value)
-                setReason('')
-                if (!editing) setSize(null)
-              }}
-            />
-            <span>{value === 'buy' ? '샀다' : '팔았다'}</span>
-          </label>
-        ))}
-      </fieldset>
-
-      <div className="field">
-        <div className="tip-row">
-          <label htmlFor="price">1주에 얼마 ({isUsd ? '달러' : '원'})</label>
-          <InfoTip label="현재가를 어디서 보는지">
-            <PriceGuide isUsd={isUsd} />
-          </InfoTip>
-        </div>
-        <input
-          id="price"
-          className="line-input written"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder={last ? `지난번 ${formatMoney(last.price, currency)}` : '그래프에서 본 가격'}
-          value={isUsd ? price : withCommas(price)}
-          aria-describedby="price-help slip-problem"
-          onChange={(event) => {
-            const text = event.target.value
-            setPrice(isUsd ? decimalOf(text, 2) : digitsOf(text))
-          }}
-        />
-        <p id="price-help" className="converted">
-          현재가와 많이 다른 가격을 적으면, 나중에 맞는 가격으로 고쳐질 수 있어요.
-        </p>
-        {isUsd && dollar > 0 && (
-          <p className="converted">
-            {priceValue > 0 && `약 ${formatWon(perShare)}, `}1달러 {formatRate(dollar)}
-            {!keptRate && found && ` (${formatDate(found.date)})`}
+      <h2>{isMemoOnly ? '이유 고치기' : editing ? '기록 고치기' : '매매 쪽지'}</h2>
+      {editing && isMemoOnly ? (
+        <>
+          <p>
+            <TradeText record={editing} />
           </p>
-        )}
-        {isUsd && found === null && !keptRate && (
-          <label className="own-rate">
-            환율을 불러오지 못했어요. 1달러에 몇 원인가요?
+          <p className="converted">
+            {formatTime(editing.at)}에 적었어요. {LOCK_MINUTES}분이 지나 가격과 금액은 고칠 수
+            없어요.
+          </p>
+        </>
+      ) : (
+        <>
+          <fieldset className="choices sides">
+            <legend className="visually-hidden">샀는지 팔았는지</legend>
+            {(['buy', 'sell'] as const).map((value) => (
+              <label key={value} className={value}>
+                <input
+                  type="radio"
+                  name="side"
+                  checked={side === value}
+                  onChange={() => {
+                    setSide(value)
+                    setReason('')
+                    if (!editing) setSize(null)
+                  }}
+                />
+                <span>{value === 'buy' ? '샀다' : '팔았다'}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          <div className="field">
+            <div className="tip-row">
+              <label htmlFor="price">1주에 얼마 ({isUsd ? '달러' : '원'})</label>
+              <InfoTip label="현재가를 어디서 보는지">
+                <PriceGuide isUsd={isUsd} />
+              </InfoTip>
+            </div>
             <input
+              id="price"
               className="line-input written"
               inputMode="decimal"
               autoComplete="off"
-              value={ownRate}
-              onChange={(event) => {
-                setOwnRate(decimalOf(event.target.value, 2))
-              }}
-            />
-          </label>
-        )}
-      </div>
-
-      <div className="field">
-        <label htmlFor="amount">얼마어치 (원)</label>
-        <input
-          id="amount"
-          className="line-input written"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder={side === 'buy' ? '예: 100,000' : ''}
-          value={withCommas(wonText)}
-          aria-describedby="slip-problem"
-          onChange={(event) => {
-            setSize({ unit: 'won', text: digitsOf(event.target.value) })
-          }}
-        />
-        <p className="converted shares">
-          <label>
-            <span className="visually-hidden">몇 주</span>
-            <input
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0"
-              value={sharesText}
-              aria-describedby="slip-problem"
+              placeholder={
+                last ? `지난번 ${formatMoney(last.price, currency)}` : '그래프에서 본 가격'
+              }
+              value={isUsd ? price : withCommas(price)}
+              aria-describedby="price-help slip-problem"
               onChange={(event) => {
                 const text = event.target.value
-                setSize({ unit: 'shares', text: isUsd ? decimalOf(text, 8) : digitsOf(text) })
+                setPrice(isUsd ? decimalOf(text, 2) : digitsOf(text))
               }}
             />
-            주
-          </label>
-          {dollar > 0 && total > 0 && <span>약 {formatMoney(total / dollar, 'USD')}</span>}
-        </p>
-        <div className="portions">
-          {side === 'buy' &&
-            amounts.map(({ label, value }) => (
+            <p id="price-help" className="converted">
+              현재가와 많이 다른 가격을 적으면, 나중에 맞는 가격으로 고쳐질 수 있어요.
+            </p>
+            {isUsd && dollar > 0 && (
+              <p className="converted">
+                {priceValue > 0 && `약 ${formatWon(perShare)}, `}1달러 {formatRate(dollar)}
+                {!keptRate && found && ` (${formatDate(found.date)})`}
+              </p>
+            )}
+            {isUsd && found === null && !keptRate && (
+              <label className="own-rate">
+                환율을 불러오지 못했어요. 1달러에 몇 원인가요?
+                <input
+                  className="line-input written"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={ownRate}
+                  onChange={(event) => {
+                    setOwnRate(decimalOf(event.target.value, 2))
+                  }}
+                />
+              </label>
+            )}
+          </div>
+
+          <div className="field">
+            <label htmlFor="amount">얼마어치 (원)</label>
+            <input
+              id="amount"
+              className="line-input written"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder={side === 'buy' ? '예: 100,000' : ''}
+              value={withCommas(wonText)}
+              aria-describedby="slip-problem"
+              onChange={(event) => {
+                setSize({ unit: 'won', text: digitsOf(event.target.value) })
+              }}
+            />
+            <p className="converted shares">
+              <label>
+                <span className="visually-hidden">몇 주</span>
+                <input
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="0"
+                  value={sharesText}
+                  aria-describedby="slip-problem"
+                  onChange={(event) => {
+                    const text = event.target.value
+                    setSize({ unit: 'shares', text: isUsd ? decimalOf(text, 8) : digitsOf(text) })
+                  }}
+                />
+                주
+              </label>
+              {dollar > 0 && total > 0 && <span>약 {formatMoney(total / dollar, 'USD')}</span>}
+            </p>
+            <div className="portions">
+              {side === 'buy' &&
+                amounts.map(({ label, value }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-label={`${label}어치`}
+                    disabled={value > cash}
+                    onClick={() => {
+                      setSize({ unit: 'won', text: String(value) })
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              {side === 'sell' && (
+                <button
+                  type="button"
+                  disabled={floorShares(shares / 2, symbol) === 0}
+                  onClick={() => {
+                    setSize({ unit: 'shares', text: String(floorShares(shares / 2, symbol)) })
+                  }}
+                >
+                  절반
+                </button>
+              )}
               <button
-                key={label}
                 type="button"
-                aria-label={`${label}어치`}
-                disabled={value > cash}
+                disabled={side === 'buy' ? cash === 0 : shares === 0}
                 onClick={() => {
-                  setSize({ unit: 'won', text: String(value) })
+                  setSize(side === 'buy' ? { unit: 'won', text: String(cash) } : null)
                 }}
               >
-                {label}
+                전부
               </button>
-            ))}
-          {side === 'sell' && (
-            <button
-              type="button"
-              disabled={floorShares(shares / 2, symbol) === 0}
-              onClick={() => {
-                setSize({ unit: 'shares', text: String(floorShares(shares / 2, symbol)) })
-              }}
-            >
-              절반
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={side === 'buy' ? cash === 0 : shares === 0}
-            onClick={() => {
-              setSize(side === 'buy' ? { unit: 'won', text: String(cash) } : null)
-            }}
-          >
-            전부
-          </button>
-        </div>
-      </div>
+            </div>
+          </div>
 
-      <fieldset className="field">
-        <legend>언제</legend>
-        <div className="choices tip-row">
-          <label>
-            <input type="radio" name="when" checked readOnly />
-            <span>{editing ? formatTime(editing.at) : '지금'}</span>
-          </label>
-          <InfoTip label="지난 시각을 고를 수 없는 이유" trigger="지난 시각">
-            사고판 시각은 언제나 지금이에요. <strong>지금 가격으로 적어야</strong> 나중에 그 가격이
-            맞는지 확인할 수 있어서, 지난 시각은 고를 수 없어요.
-          </InfoTip>
-        </div>
-      </fieldset>
+          <fieldset className="field">
+            <legend>언제</legend>
+            <div className="choices tip-row">
+              <label>
+                <input type="radio" name="when" checked readOnly />
+                <span>{editing ? formatTime(editing.at) : '지금'}</span>
+              </label>
+              <InfoTip label="지난 시각을 고를 수 없는 이유" trigger="지난 시각">
+                사고판 시각은 언제나 지금이에요. <strong>지금 가격으로 적어야</strong> 나중에 그
+                가격이 맞는지 확인할 수 있어서, 지난 시각은 고를 수 없어요.
+              </InfoTip>
+            </div>
+          </fieldset>
+        </>
+      )}
 
       <fieldset className="field">
         <legend>왜 {side === 'buy' ? '샀나요' : '팔았나요'}?</legend>
         <div className="choices reasons">
-          {reasons[side].map((label) => (
+          {reasons[editing && isMemoOnly ? editing.side : side].map((label) => (
             <label key={label}>
               <input
                 type="radio"
@@ -365,14 +390,18 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
         />
       </fieldset>
 
-      <p className="slip-total">
-        <span>{side === 'buy' ? '낸 돈' : '받은 돈'}</span>
-        <span className="written">{formatWon(total)}</span>
-      </p>
-      <p id="slip-problem" className="slip-problem">
-        {receipt ? '' : problem}
-      </p>
-      <button className="button" type="submit" disabled={problem !== ''}>
+      {!isMemoOnly && (
+        <>
+          <p className="slip-total">
+            <span>{side === 'buy' ? '낸 돈' : '받은 돈'}</span>
+            <span className="written">{formatWon(total)}</span>
+          </p>
+          <p id="slip-problem" className="slip-problem">
+            {receipt ? '' : problem}
+          </p>
+        </>
+      )}
+      <button className="button" type="submit" disabled={!isMemoOnly && problem !== ''}>
         {editing ? '고쳐 적기' : `${verb}고 적기`}
       </button>
       <p className="slip-message" role="status">
