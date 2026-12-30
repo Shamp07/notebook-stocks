@@ -4,16 +4,9 @@ import { Link } from 'react-router'
 import { Change } from '../components/Change'
 import { formatMoney, formatShares, formatSignedWon, formatTime, formatWon } from '../lib/format'
 import { useRate } from '../notebook/exchange'
-import {
-  type Holding,
-  lastPriceOf,
-  type Notebook,
-  readLedger,
-  toMoney,
-  wonOf,
-} from '../notebook/records'
+import { type Holding, lastPriceOf, type Notebook, readLedger, wonOf } from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
-import { nameOf, nowText, updateNotebook, useNotebook } from '../notebook/store'
+import { nameOf, send, useNotebook } from '../notebook/store'
 import type { Route } from './+types/_paper.portfolio'
 
 export const meta: Route.MetaFunction = () => [{ title: '내 주식 - 공책 주식' }]
@@ -36,20 +29,26 @@ interface ItemProps {
 function HoldingItem({ notebook, holding, value }: ItemProps) {
   const { symbol, quantity, cost } = holding
   const [input, setInput] = useState('')
+  const [problem, setProblem] = useState('')
   const currency = currencyOf(symbol)
   const name = nameOf(notebook, symbol)
   const last = lastPriceOf(notebook, symbol)
   const price = Number(input)
   const isValid = Number.isFinite(price) && price > 0
 
+  const save = async () => {
+    const reply = await send({ type: 'price', symbol, price })
+    if ('problem' in reply) setProblem(reply.problem)
+    else {
+      setProblem('')
+      setInput('')
+    }
+  }
+
   const handleSubmit = (event: SyntheticEvent) => {
     event.preventDefault()
     if (!isValid) return
-    updateNotebook((current) => ({
-      ...current,
-      prices: { ...current.prices, [symbol]: { price: toMoney(price), at: nowText() } },
-    }))
-    setInput('')
+    void save()
   }
 
   return (
@@ -89,6 +88,7 @@ function HoldingItem({ notebook, holding, value }: ItemProps) {
           팔기
         </Link>
       </form>
+      {problem && <p role="status">{problem}</p>}
     </li>
   )
 }

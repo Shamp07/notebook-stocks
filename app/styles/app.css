@@ -441,6 +441,82 @@ shamp-badge {
   }
 }
 
+/* 순위: 공책 왼쪽에 붙인 쪽지 */
+
+.ranking {
+  position: relative;
+  margin-top: 32px;
+  padding: 20px 18px 16px;
+  background: #fffef6;
+  box-shadow: 0 4px 12px rgb(30 30 30 / 16%);
+}
+
+.ranking > p {
+  margin-top: 6px;
+  color: var(--pencil);
+  font-size: 0.875rem;
+}
+
+.ranking ol {
+  margin-top: 4px;
+  counter-reset: rank;
+}
+
+.ranking li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--rule);
+  counter-increment: rank;
+}
+
+.ranking li::before {
+  content: counter(rank);
+  font-weight: 600;
+}
+
+.ranking li.mine {
+  background: linear-gradient(transparent 45%, var(--marker) 45% 90%, transparent 90%);
+}
+
+.ranking-name strong {
+  margin-right: 6px;
+}
+
+.ranking-name small {
+  display: inline-block;
+  color: var(--pencil);
+  font-size: 0.75rem;
+}
+
+.ranking li.mine small {
+  color: var(--ink);
+}
+
+.offline {
+  margin: -16px 0 24px;
+}
+
+@media (min-width: 1200px) {
+  body:has(.ranking) .site-header {
+    max-width: 1360px;
+  }
+
+  .notebook.with-ranking {
+    max-width: 1360px;
+    padding-left: 256px;
+  }
+
+  .ranking {
+    position: absolute;
+    top: 88px;
+    left: 24px;
+    width: 212px;
+    margin: 0;
+  }
+}
+
 /* 색인 견출지 */
 
 .tabs {
@@ -1205,18 +1281,7 @@ shamp-badge {
   font: 400 0.875rem/1.6 var(--printed);
 }
 
-.slip .tip .unavailable,
-.tip .unavailable:hover {
-  width: auto;
-  min-height: 44px;
-  padding: 0 4px;
-  background: none;
-  color: #6f7277;
-  font: inherit;
-  cursor: not-allowed;
-}
-
-.tip [role='tooltip'] {
+.slip .tip [role='tooltip'] {
   top: auto;
   bottom: 100%;
   right: 0;
@@ -1340,6 +1405,46 @@ shamp-badge {
 
 .practice-note + main .back {
   margin-top: 0;
+}
+
+/* 설정 */
+
+.settings {
+  max-width: 560px;
+}
+
+.settings > :is(form, section) {
+  margin-top: 36px;
+}
+
+.settings p {
+  margin-top: 4px;
+}
+
+.settings [role='status']:empty {
+  display: none;
+}
+
+.setting-line {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.setting-line .button {
+  flex: none;
+}
+
+.setting-actions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.code-lines > div {
+  flex-wrap: wrap;
 }
 
 /* 매매 일지 */
@@ -1477,6 +1582,10 @@ dialog form {
     padding: 0 16px 40px 30px;
   }
 
+  .ranking {
+    margin: 28px 16px 32px;
+  }
+
   .sheet::before {
     left: 14px;
   }
@@ -1519,6 +1628,7 @@ dialog form {
     justify-content: center;
     min-height: 56px;
     padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+    font-size: 0.9375rem;
     border-radius: 8px 8px 0 0;
     box-shadow: 0 -2px 6px rgb(30 30 30 / 14%);
   }

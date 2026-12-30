@@ -61,5 +61,5 @@ export function createStored<T>({ key, parse, create }: Options<T>) {
     }
   }
 
-  return { useStored: () => useSyncExternalStore(subscribe, read), update }
+  return { useStored: () => useSyncExternalStore(subscribe, read), read, update }
 }

@@ -28,7 +28,7 @@ export interface TradeRecord {
   id: number
   symbol: string
   side: Side
-  /** 사용자가 있는 곳의 시각. `2027-01-05T10:30` */
+  /** 서버가 적은 한국 시각. `2027-01-05T10:30:15`. 예전 기록에는 초가 없다. */
   at: string
   /** 1주 가격. 국내는 원, 미국은 달러 */
   price: number
@@ -211,7 +211,7 @@ function withRecords(notebook: Notebook, records: TradeRecord[]): Notebook | nul
 function isDraft({ symbol, at, price, rate, quantity }: Draft): boolean {
   return (
     isSymbol(symbol) &&
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at) &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(at) &&
     Number.isFinite(price) &&
     price > 0 &&
     Number.isFinite(rate) &&
@@ -228,7 +228,7 @@ export const LOCK_MINUTES = 5
 
 /** 결과를 본 뒤 산 가격을 바꾸지 못하게 잠긴 기록인지 */
 export function isLocked(record: TradeRecord, now: string): boolean {
-  return Date.parse(now) - Date.parse(record.at) > LOCK_MINUTES * 60_000
+  return Date.parse(`${now}Z`) - Date.parse(`${record.at}Z`) > LOCK_MINUTES * 60_000
 }
 
 /** 기록을 새로 적는다. 앞뒤 기록과 맞지 않으면 null. */
@@ -238,16 +238,17 @@ export function addRecord(notebook: Notebook, draft: Draft): Notebook | null {
   return withRecords(notebook, [...notebook.records, { ...tidy(draft), id }])
 }
 
-/** 적은 지 얼마 안 된 기록을 고친다. 시각은 바뀌지 않는다. 잠겼거나 앞뒤 기록과 맞지 않으면 null. */
+/** 적은 지 얼마 안 된 기록을 고친다. 종목, 시각, 환율은 바뀌지 않는다. 잠겼거나 앞뒤 기록과 맞지 않으면 null. */
 export function changeRecord(
   notebook: Notebook,
   id: number,
-  draft: Omit<Draft, 'at'>,
+  draft: Omit<Draft, 'symbol' | 'at' | 'rate'>,
   now: string,
 ): Notebook | null {
   const old = notebook.records.find((record) => record.id === id)
   if (!old || isLocked(old, now)) return null
-  const next = { ...tidy({ ...draft, at: old.at }), id }
+  const { symbol, at, rate } = old
+  const next = { ...tidy({ ...draft, symbol, at, rate }), id }
   if (!isDraft(next)) return null
   return withRecords(
     notebook,
@@ -287,7 +288,7 @@ export function lastPriceOf(notebook: Notebook, symbol: string): PriceNote | nul
   return note && note.at >= own.at ? note : { price: own.price, at: own.at }
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
@@ -349,6 +350,11 @@ function upgrade(value: unknown): unknown {
   // 센트를 원으로 바꾸며 생기는 1원 안팎의 차이로 돈이 모자라지 않게 기록 수만큼 더한다.
   const start = START_CASH + (hasUsd ? Math.round(V1_USD_CASH * V1_RATE) + records.length : 0)
   return { ...value, version: 2, start, records }
+}
+
+/** 판 거래로 번 원 */
+export function profitOf(notebook: Notebook): number {
+  return readLedger(notebook).closings.reduce((sum, { profit }) => sum + profit, 0)
 }
 
 export function parseNotebook(text: string | null): Notebook | null {

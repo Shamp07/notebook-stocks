@@ -1,25 +1,44 @@
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 
 import { InfoTip } from '../components/InfoTip'
+import { Ranking } from '../components/Ranking'
 import { formatDate, formatMoney, formatWon } from '../lib/format'
 import { formatRate, useRate } from '../notebook/exchange'
 import { readLedger } from '../notebook/records'
-import { useNotebook } from '../notebook/store'
+import { refresh, useNotebook } from '../notebook/store'
 
 const tabs = [
   { to: '/market', label: '종목' },
   { to: '/portfolio', label: '내 주식' },
   { to: '/journal', label: '매매 일지' },
   { to: '/review', label: '돌아보기' },
+  { to: '/settings', label: '설정' },
 ]
 
 export default function Paper() {
   const { cash } = readLedger(useNotebook())
   const rate = useRate()
   const { pathname } = useLocation()
+  const [isOffline, setIsOffline] = useState(false)
+
+  // 다른 기기에서 적은 것도 보이도록 공책을 펴거나 이 탭으로 돌아올 때마다 다시 읽는다.
+  useEffect(() => {
+    const load = () => {
+      if (document.visibilityState === 'hidden') return
+      void refresh().then((isRead) => {
+        setIsOffline(!isRead)
+      })
+    }
+    load()
+    document.addEventListener('visibilitychange', load)
+    return () => {
+      document.removeEventListener('visibilitychange', load)
+    }
+  }, [])
 
   return (
-    <div className="notebook">
+    <div className="notebook with-ranking">
       <nav className="tabs" aria-label="공책 쪽">
         {tabs.map(({ to, label }) => (
           <NavLink
@@ -58,10 +77,16 @@ export default function Paper() {
             </div>
           </dl>
         </div>
+        {isOffline && (
+          <p className="offline" role="status">
+            공책을 새로 불러오지 못해 마지막으로 받은 내용을 보여 줘요.
+          </p>
+        )}
         <main>
           <Outlet />
         </main>
       </div>
+      <Ranking />
     </div>
   )
 }

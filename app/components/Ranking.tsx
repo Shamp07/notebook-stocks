@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react'
+
+import { readCode } from '../notebook/code'
+import { type Rank, readRanks, TOP } from '../notebook/ranking'
+import { useAccount, useNotebook } from '../notebook/store'
+import { formatPercent } from '../lib/format'
+import { InfoTip } from './InfoTip'
+
+/** 판 거래로 가장 많이 번 사람들 */
+export function Ranking() {
+  const notebook = useNotebook()
+  const { code, isImported } = useAccount()
+  const [ranks, setRanks] = useState<Rank[] | null>()
+  const mine = readCode(code)?.id
+
+  // 내 공책이 바뀌면 순위도 바뀌었을 수 있다.
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/ranking', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(String(response.status))
+        setRanks(readRanks(await response.json()))
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRanks((current) => current ?? null)
+      })
+    return () => {
+      controller.abort()
+    }
+    // eslint-disable-next-line react/exhaustive-effect-dependencies -- 공책이 바뀐 것을 신호로만 쓴다
+  }, [notebook])
+
+  return (
+    <aside className="ranking" aria-labelledby="ranking-title">
+      <div className="tip-row">
+        <h2 id="ranking-title">순위 TOP {TOP}</h2>
+        <InfoTip label="순위를 매기는 방법">
+          판 거래로 번 돈이 처음 1,000만 원의 몇 %인지로 매겨요. 가격은 각자 적은 것이라 아직
+          확인하지 않아요.
+        </InfoTip>
+      </div>
+      {ranks === undefined && <p>불러오고 있어요.</p>}
+      {ranks === null && <p>순위를 불러오지 못했어요.</p>}
+      {ranks?.length === 0 && <p>아직 아무도 없어요. 주식을 팔아 이익이 나면 여기에 올라요.</p>}
+      {ranks && ranks.length > 0 && (
+        <ol>
+          {ranks.map(({ id, name, ratio }) => (
+            <li key={id} className={id === mine ? 'mine' : ''}>
+              <span className="ranking-name">
+                <strong>{name || '이름 없음'}</strong>
+                <small>{id === mine ? '나' : id}</small>
+              </span>
+              <span className="pen up">{formatPercent(ratio)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {isImported && <p>내 공책에는 서버에 저장하기 전 기록이 있어 순위에 들어가지 않아요.</p>}
+    </aside>
+  )
+}

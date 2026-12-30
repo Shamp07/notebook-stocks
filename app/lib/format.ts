@@ -51,7 +51,7 @@ export function formatDate(date: string): string {
   return `${String(Number(month))}월 ${String(Number(day))}일`
 }
 
-/** `2027-01-05T10:30`을 `1월 5일 10:30`으로 */
+/** `2027-01-05T10:30:15`를 `1월 5일 10:30:15`로 */
 export function formatTime(at: string): string {
   const [date = '', time = ''] = at.split('T')
   const [year, month, day] = date.split('-')

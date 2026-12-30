@@ -11,13 +11,11 @@ import {
   formatTime,
   formatWon,
 } from '../lib/format'
+import type { Action } from './actions'
 import { formatRate, useRate } from './exchange'
 import {
-  addRecord,
   availableCash,
   availableShares,
-  changeMemo,
-  changeRecord,
   floorShares,
   isLocked,
   lastPriceOf,
@@ -33,7 +31,7 @@ import {
 } from './records'
 import { currencyOf } from './stocks'
 import { TradeText } from './TradeText'
-import { nowText, updateNotebook } from './store'
+import { nowText, send } from './store'
 
 const amounts = [
   { label: '10만 원', value: 100_000 },
@@ -104,6 +102,8 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   const [reason, setReason] = useState(editing?.reason ?? '')
   const [memo, setMemo] = useState(editing?.memo ?? '')
   const [receipt, setReceipt] = useState('')
+  const [hasWritten, setHasWritten] = useState(false)
+  const [isBusy, setIsBusy] = useState(false)
 
   // 나중에 산 가격을 확인할 수 있도록 언제나 적는 순간의 시각으로 남긴다. 고칠 때도 바꾸지 못한다.
   const at = editing?.at ?? nowText()
@@ -145,33 +145,26 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
 
   const verb = side === 'buy' ? '샀다' : '팔았다'
 
-  const handleSubmit = (event: SyntheticEvent) => {
-    event.preventDefault()
-    if (editing && isMemoOnly) {
-      updateNotebook((current) => changeMemo(current, editing.id, { reason, memo }))
-      onEdited()
+  const save = async () => {
+    const draft = { side, price: toMoney(priceValue), quantity, reason, memo }
+    let action: Action = { type: 'write', draft: { ...draft, symbol, rate } }
+    if (editing) {
+      const { id } = editing
+      action = isMemoOnly ? { type: 'memo', id, reason, memo } : { type: 'change', id, draft }
+    }
+    setIsBusy(true)
+    const reply = await send(action)
+    setIsBusy(false)
+    if ('problem' in reply) {
+      setReceipt(reply.problem)
       return
     }
-    if (problem) return
-    const now = nowText()
-    if (editing && isLocked(editing, now)) {
-      setReceipt(`${String(LOCK_MINUTES)}분이 지나 이제 이유만 고칠 수 있어요.`)
-      return
-    }
-    const draft = { symbol, side, price: toMoney(priceValue), rate, quantity, reason, memo }
-    const next = editing
-      ? changeRecord(notebook, editing.id, draft, now)
-      : addRecord(notebook, { ...draft, at: now })
-    if (!next) {
-      setReceipt('이 기록 뒤에 적은 거래와 맞지 않아요. 금액을 확인해 주세요.')
-      return
-    }
-    updateNotebook(() => next)
     if (editing) {
       onEdited()
       return
     }
 
+    const next = reply.notebook
     const id = next.records.at(-1)?.id
     const profit = readLedger(next)
       .closings.filter(({ sell }) => sell.id === id)
@@ -181,10 +174,16 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
         ? `${formatShares(quantity)}주를 ${formatWon(total)}에 샀다고 적었어요.`
         : `${formatSignedWon(profit)}으로 끝났어요.`,
     )
+    setHasWritten(true)
     setPrice('')
     setSize(null)
     setReason('')
     setMemo('')
+  }
+
+  const handleSubmit = (event: SyntheticEvent) => {
+    event.preventDefault()
+    if (!isBusy && (isMemoOnly || !problem)) void save()
   }
 
   return (
@@ -193,6 +192,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
       onSubmit={handleSubmit}
       onChange={() => {
         setReceipt('')
+        setHasWritten(false)
       }}
     >
       <h2>{isMemoOnly ? '이유 고치기' : editing ? '기록 고치기' : '매매 쪽지'}</h2>
@@ -401,12 +401,12 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
           </p>
         </>
       )}
-      <button className="button" type="submit" disabled={!isMemoOnly && problem !== ''}>
-        {editing ? '고쳐 적기' : `${verb}고 적기`}
+      <button className="button" type="submit" disabled={isBusy || (!isMemoOnly && problem !== '')}>
+        {isBusy ? '적고 있어요' : editing ? '고쳐 적기' : `${verb}고 적기`}
       </button>
       <p className="slip-message" role="status">
         {receipt}
-        {receipt && !editing && (
+        {hasWritten && (
           <>
             {' '}
             <Link to="/journal">일지에서 보기</Link>

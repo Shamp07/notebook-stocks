@@ -6,7 +6,6 @@ import { formatShares, formatSignedWon, formatTime } from '../lib/format'
 import { useRate } from '../notebook/exchange'
 import {
   type Closing,
-  createNotebook,
   eraseRecord,
   isLocked,
   lastPriceOf,
@@ -18,7 +17,7 @@ import {
 } from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
 import { TradeText } from '../notebook/TradeText'
-import { nameOf, nowText, updateNotebook, useNotebook } from '../notebook/store'
+import { nameOf, nowText, send, useNotebook } from '../notebook/store'
 import type { Route } from './+types/_paper.journal'
 
 export const meta: Route.MetaFunction = () => [{ title: '매매 일지 - 공책 주식' }]
@@ -84,12 +83,13 @@ export default function Journal() {
   const today = useRate()
   const [target, setTarget] = useState<TradeRecord | null>(null)
   const eraseRef = useRef<HTMLDialogElement>(null)
-  const resetRef = useRef<HTMLDialogElement>(null)
+  const [problem, setProblem] = useState('')
   const erased = target && eraseRecord(notebook, target.id, now)
 
   return (
     <>
       <h1>매매 일지</h1>
+      <p role="status">{problem}</p>
       {records.length === 0 ? (
         <div className="empty">
           <p className="written">아직 아무것도 적지 않았다.</p>
@@ -150,15 +150,6 @@ export default function Journal() {
             가격과 금액은 적은 뒤 {LOCK_MINUTES}분까지만 고치거나 지울 수 있습니다. 이유는 언제든
             고칠 수 있습니다.
           </p>
-          <button
-            className="text-button"
-            type="button"
-            onClick={() => {
-              resetRef.current?.showModal()
-            }}
-          >
-            새 공책으로 처음부터 하기
-          </button>
         </>
       )}
 
@@ -181,31 +172,14 @@ export default function Journal() {
               type="button"
               onClick={() => {
                 eraseRef.current?.close()
-                updateNotebook((current) => eraseRecord(current, target.id, nowText()) ?? current)
+                void send({ type: 'erase', id: target.id }).then((reply) => {
+                  setProblem('problem' in reply ? reply.problem : '')
+                })
               }}
             >
               지우기
             </button>
           )}
-        </form>
-      </dialog>
-
-      <dialog ref={resetRef} aria-labelledby="reset-title">
-        <h2 id="reset-title">새 공책을 펼까요?</h2>
-        <p>지금까지 적은 거래와 이유가 모두 지워집니다. 되돌릴 수 없습니다.</p>
-        <form method="dialog">
-          <button className="text-button" type="submit">
-            계속 쓰기
-          </button>
-          <button
-            className="button danger"
-            type="submit"
-            onClick={() => {
-              updateNotebook(({ name, added }) => ({ ...createNotebook(), name, added }))
-            }}
-          >
-            지우고 새로 펴기
-          </button>
         </form>
       </dialog>
     </>

@@ -1,0 +1,133 @@
+/** 공책에 할 수 있는 일. 브라우저가 보내고 서버가 확인한 뒤 적는다. */
+import {
+  addRecord,
+  changeMemo,
+  changeRecord,
+  createNotebook,
+  type Draft,
+  eraseRecord,
+  isLocked,
+  isObject,
+  LOCK_MINUTES,
+  NAME_MAX,
+  type Notebook,
+  toMoney,
+} from './records.ts'
+import { currencyOf, isSymbol, type Stock } from './stocks.ts'
+
+export type Action =
+  | { type: 'write'; draft: Omit<Draft, 'at'> }
+  | { type: 'change'; id: number; draft: Omit<Draft, 'at' | 'symbol' | 'rate'> }
+  | { type: 'memo'; id: number; reason: string; memo: string }
+  | { type: 'erase'; id: number }
+  | { type: 'price'; symbol: string; price: number }
+  | { type: 'add'; stock: Stock }
+  | { type: 'rename'; name: string }
+  | { type: 'reset' }
+
+export type Result = { notebook: Notebook } | { problem: string }
+
+const REASON_MAX = 40
+const STOCK_NAME_MAX = 20
+const ADDED_MAX = 100
+/** 화면에 보인 환율과 서버의 환율이 이보다 다르면 적지 않는다. */
+const RATE_GAP = 0.02
+
+const wrong: Result = { problem: '보낸 내용이 올바르지 않아요.' }
+const mismatch: Result = {
+  problem: '돈이나 주식이 모자라거나, 뒤에 적은 거래와 맞지 않아요.',
+}
+const locked: Result = {
+  problem: `적은 지 ${String(LOCK_MINUTES)}분이 지나 이유만 고칠 수 있어요.`,
+}
+
+export function tidyName(value: string): string {
+  return value.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX)
+}
+
+function readTrade(value: unknown) {
+  if (!isObject(value)) return null
+  const { side, price, quantity, reason, memo } = value
+  if (side !== 'buy' && side !== 'sell') return null
+  if (typeof price !== 'number' || typeof quantity !== 'number') return null
+  if (typeof reason !== 'string' || typeof memo !== 'string') return null
+  return {
+    side,
+    price: toMoney(price),
+    quantity,
+    reason: reason.slice(0, REASON_MAX),
+    memo,
+  } as const
+}
+
+interface Context {
+  /** 서버의 지금 시각 */
+  now: string
+  /** 서버가 아는 환율. 모르면 null */
+  rate: number | null
+}
+
+/** 믿을 수 없는 입력을 확인하고 공책에 적는다. */
+export function applyAction(notebook: Notebook, action: unknown, { now, rate }: Context): Result {
+  if (!isObject(action)) return wrong
+
+  if (action.type === 'write') {
+    const trade = readTrade(action.draft)
+    if (!trade || !isObject(action.draft)) return wrong
+    const { symbol, rate: shown } = action.draft
+    if (typeof symbol !== 'string' || !isSymbol(symbol) || typeof shown !== 'number') return wrong
+    if (currencyOf(symbol) === 'USD' && rate !== null && Math.abs(shown / rate - 1) > RATE_GAP) {
+      return { problem: '환율이 바뀌었어요. 새로고침한 뒤 다시 적어 주세요.' }
+    }
+    const next = addRecord(notebook, { ...trade, symbol, rate: shown, at: now })
+    return next ? { notebook: next } : mismatch
+  }
+
+  if (action.type === 'change' || action.type === 'memo' || action.type === 'erase') {
+    const { id } = action
+    const old = notebook.records.find((record) => record.id === id)
+    if (!old) return { problem: '그 기록을 찾지 못했어요.' }
+    if (action.type === 'memo') {
+      const { reason, memo } = action
+      if (typeof reason !== 'string' || typeof memo !== 'string') return wrong
+      const change = { reason: reason.slice(0, REASON_MAX), memo }
+      return { notebook: changeMemo(notebook, old.id, change) }
+    }
+    if (isLocked(old, now)) return locked
+    const trade = action.type === 'change' ? readTrade(action.draft) : null
+    if (action.type === 'change' && !trade) return wrong
+    const next = trade
+      ? changeRecord(notebook, old.id, trade, now)
+      : eraseRecord(notebook, old.id, now)
+    return next ? { notebook: next } : mismatch
+  }
+
+  if (action.type === 'price') {
+    const { symbol, price } = action
+    if (typeof symbol !== 'string' || !isSymbol(symbol)) return wrong
+    if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return wrong
+    const prices = { ...notebook.prices, [symbol]: { price: toMoney(price), at: now } }
+    return { notebook: { ...notebook, prices } }
+  }
+
+  if (action.type === 'add') {
+    if (!isObject(action.stock)) return wrong
+    const { symbol, name } = action.stock
+    if (typeof symbol !== 'string' || !isSymbol(symbol) || typeof name !== 'string') return wrong
+    if (notebook.added.some((stock) => stock.symbol === symbol)) return { notebook }
+    if (notebook.added.length >= ADDED_MAX) return { problem: '종목을 더 추가할 수 없어요.' }
+    const stock = { symbol, name: name.trim().slice(0, STOCK_NAME_MAX) || symbol }
+    return { notebook: { ...notebook, added: [stock, ...notebook.added] } }
+  }
+
+  if (action.type === 'rename' && typeof action.name === 'string') {
+    return { notebook: { ...notebook, name: tidyName(action.name) } }
+  }
+
+  if (action.type === 'reset') {
+    const { name, added } = notebook
+    return { notebook: { ...createNotebook(), name, added } }
+  }
+
+  return wrong
+}

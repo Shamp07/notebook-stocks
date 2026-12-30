@@ -146,7 +146,7 @@ void test('고치고 지울 때도 뒤의 판 기록과 맞아야 한다', () =>
 })
 
 void test('5분이 지나면 이유만 고칠 수 있고, 시각은 언제나 그대로다', () => {
-  const late = '2027-01-04T10:06'
+  const late = '2027-01-04T10:05:01'
   const notebook = write(createNotebook(), {})
   const moved = changeRecord(notebook, 1, draft({ at: '2027-01-01T09:00' }), soon)
   assert.equal(moved?.records[0]?.at, '2027-01-04T10:00')

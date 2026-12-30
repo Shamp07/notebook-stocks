@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { formatShares } from '../lib/format'
 import { readLedger } from '../notebook/records'
 import { codeOf, exchanges, isSymbol, type Market, marketOf, pathOf } from '../notebook/stocks'
-import { stocksOf, updateNotebook, useNotebook } from '../notebook/store'
+import { send, stocksOf, useNotebook } from '../notebook/store'
 import { TradingViewChart } from '../notebook/TradingViewChart'
 import type { Route } from './+types/_paper.market'
 
@@ -16,6 +16,8 @@ const markets: { id: Market; label: string }[] = [
 ]
 
 function AddStock() {
+  const notebook = useNotebook()
+  const [problem, setProblem] = useState('')
   const navigate = useNavigate()
   const [exchange, setExchange] = useState<string>('NASDAQ')
   const [code, setCode] = useState('')
@@ -23,18 +25,22 @@ function AddStock() {
   const symbol = `${exchange}:${code.trim().toUpperCase()}`
   const isWrong = code !== '' && !isSymbol(symbol)
 
+  const add = async () => {
+    if (!stocksOf(notebook).some((stock) => stock.symbol === symbol)) {
+      const stock = { symbol, name: name.trim() || codeOf(symbol) }
+      const reply = await send({ type: 'add', stock })
+      if ('problem' in reply) {
+        setProblem(reply.problem)
+        return
+      }
+    }
+    void navigate(pathOf(symbol))
+  }
+
   const handleSubmit = (event: SyntheticEvent) => {
     event.preventDefault()
     if (!isSymbol(symbol)) return
-    updateNotebook((current) =>
-      stocksOf(current).some((stock) => stock.symbol === symbol)
-        ? current
-        : {
-            ...current,
-            added: [{ symbol, name: name.trim() || codeOf(symbol) }, ...current.added],
-          },
-    )
-    void navigate(pathOf(symbol))
+    void add()
   }
 
   return (
@@ -68,6 +74,7 @@ function AddStock() {
             aria-describedby="code-problem"
             onChange={(event) => {
               setCode(event.target.value)
+              setProblem('')
             }}
           />
         </label>
@@ -88,6 +95,7 @@ function AddStock() {
         </button>
       </div>
       <p id="code-problem" className="slip-problem">
+        {problem}
         {isWrong &&
           (exchange === 'KRX'
             ? '국내 종목 코드는 여섯 자리예요.'

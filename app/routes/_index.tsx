@@ -2,18 +2,27 @@ import { type SyntheticEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { NAME_MAX } from '../notebook/records'
-import { updateNotebook, useNotebook } from '../notebook/store'
+import { openNotebook, useNotebook } from '../notebook/store'
 
 export default function Cover() {
   const notebook = useNotebook()
   const navigate = useNavigate()
   const [name, setName] = useState(notebook.name)
+  const [problem, setProblem] = useState('')
+  const [isBusy, setIsBusy] = useState(false)
   const count = notebook.records.length
+
+  const open = async () => {
+    setIsBusy(true)
+    const reply = await openNotebook(name.trim())
+    setIsBusy(false)
+    if ('problem' in reply) setProblem(reply.problem)
+    else void navigate('/market')
+  }
 
   const handleSubmit = (event: SyntheticEvent) => {
     event.preventDefault()
-    updateNotebook((current) => ({ ...current, name: name.trim() }))
-    void navigate('/market')
+    void open()
   }
 
   return (
@@ -28,12 +37,16 @@ export default function Cover() {
           진짜 그래프를 보고, 가상의 돈으로 사고판 가격과 이유를 직접 적는 공책입니다. 적을수록 내가
           언제 잘하는지 보입니다.
         </p>
-        <button className="button" type="submit">
+        <button className="button" type="submit" disabled={isBusy}>
           {count > 0 ? '이어서 쓰기' : '공책 펴기'}
         </button>
+        <p className="cover-progress" role="status">
+          {problem}
+        </p>
         <p className="cover-progress">
           {count > 0 && `지금까지 ${String(count)}번 적었어요. `}
-          <Link to="/practice">지어낸 시세로 연습하기</Link>
+          <Link to="/practice">지어낸 시세로 연습하기</Link>{' '}
+          <Link to="/settings">쓰던 공책 열기</Link>
         </p>
       </form>
 
