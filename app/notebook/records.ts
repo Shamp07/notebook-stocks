@@ -352,11 +352,6 @@ function upgrade(value: unknown): unknown {
   return { ...value, version: 2, start, records }
 }
 
-/** 판 거래로 번 원 */
-export function profitOf(notebook: Notebook): number {
-  return readLedger(notebook).closings.reduce((sum, { profit }) => sum + profit, 0)
-}
-
 export function parseNotebook(text: string | null): Notebook | null {
   if (text === null) return null
   try {

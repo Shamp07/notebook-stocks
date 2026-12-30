@@ -17,7 +17,7 @@ import {
 } from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
 import { TradeText } from '../notebook/TradeText'
-import { nameOf, nowText, send, useNotebook } from '../notebook/store'
+import { nameOf, nowText, send, useAccount, useNotebook } from '../notebook/store'
 import type { Route } from './+types/_paper.journal'
 
 export const meta: Route.MetaFunction = () => [{ title: '매매 일지 - 공책 주식' }]
@@ -78,6 +78,7 @@ function useNow(): string {
 export default function Journal() {
   const now = useNow()
   const notebook = useNotebook()
+  const { excluded } = useAccount()
   const { records } = notebook
   const { closings } = readLedger(notebook)
   const today = useRate()
@@ -124,6 +125,12 @@ export default function Journal() {
                           dollar={today?.won}
                         />
                       </p>
+                      {excluded.includes(record.id) && (
+                        <p className="journal-result">
+                          실제 가격과 많이 달라 보여 운영자가 순위에서 뺀 거래예요. 내 지갑과 손익은
+                          그대로예요.
+                        </p>
+                      )}
                     </div>
                     <div className="journal-tools">
                       <Link to={`${pathOf(record.symbol)}?edit=${String(record.id)}`}>

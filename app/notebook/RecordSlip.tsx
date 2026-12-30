@@ -250,7 +250,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
               }}
             />
             <p id="price-help" className="converted">
-              현재가와 많이 다른 가격을 적으면, 나중에 맞는 가격으로 고쳐질 수 있어요.
+              적은 가격이 거래한 때의 실제 가격과 많이 다르면, 그 거래는 순위에서 빠질 수 있어요.
             </p>
             {isUsd && dollar > 0 && (
               <p className="converted">

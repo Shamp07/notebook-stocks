@@ -1,6 +1,7 @@
 import { koreanTime } from '../lib/clock'
 import { createStored } from '../lib/createStored'
 import type { Action } from './actions'
+import { type CheckBook, readCheckBooks } from './check'
 import { formatCode, readCode } from './code'
 import { createNotebook, isObject, type Notebook, parseNotebook } from './records'
 import { codeOf, defaultStocks, type Stock } from './stocks'
@@ -17,6 +18,21 @@ interface Account {
   code: string
   /** 서버에 저장하기 전의 기록이 섞여 순위에서 빠지는지 */
   isImported: boolean
+  /** 운영자가 순위에서 뺀 거래의 id */
+  excluded: number[]
+  /** 순위의 거래를 확인할 수 있는 공책인지. 서버가 다시 확인한다. */
+  isOwner: boolean
+}
+
+function readAccount(value: Record<string, unknown>, code: string): Account {
+  return {
+    code,
+    isImported: value.isImported === true,
+    excluded: Array.isArray(value.excluded)
+      ? value.excluded.filter((id) => typeof id === 'number')
+      : [],
+    isOwner: value.isOwner === true,
+  }
 }
 
 const account = createStored<Account>({
@@ -25,12 +41,12 @@ const account = createStored<Account>({
     try {
       const value: unknown = JSON.parse(text ?? 'null')
       if (!isObject(value) || typeof value.code !== 'string') return null
-      return { code: value.code, isImported: value.isImported === true }
+      return readAccount(value, value.code)
     } catch {
       return null
     }
   },
-  create: () => ({ code: '', isImported: false }),
+  create: () => ({ code: '', isImported: false, excluded: [], isOwner: false }),
 })
 
 export const useNotebook = stored.useStored
@@ -72,10 +88,7 @@ async function call(method: string, code: string, body?: unknown): Promise<Reply
   if (account.read().code !== before || order < applied) return { notebook }
   applied = order
   if (typeof value.now === 'number') clockGap = value.now - Date.now()
-  const next = {
-    code: typeof value.code === 'string' ? value.code : code,
-    isImported: value.isImported === true,
-  }
+  const next = readAccount(value, typeof value.code === 'string' ? value.code : code)
   account.update(() => next)
   stored.update(() => notebook)
   return { notebook }
@@ -130,6 +143,31 @@ export async function switchNotebook(text: string): Promise<Reply> {
   const code = readCode(text)
   if (!code) return { problem: '코드는 스물두 자리예요. 빠진 글자가 없는지 봐 주세요.' }
   return call('GET', formatCode(code))
+}
+
+/** 운영자가 순위의 거래를 읽거나, `change`대로 빼고 넣은 뒤 다시 읽는다. */
+export async function callCheck(change?: {
+  id: string
+  record: number
+  isExcluded: boolean
+}): Promise<{ books: CheckBook[] } | { problem: string }> {
+  try {
+    const response = await fetch('/api/check', {
+      method: change ? 'PATCH' : 'GET',
+      headers: {
+        Authorization: `Bearer ${account.read().code}`,
+        'Content-Type': 'application/json',
+      },
+      signal: AbortSignal.timeout(15_000),
+      ...(change && { body: JSON.stringify(change) }),
+    })
+    const value: unknown = await response.json()
+    if (response.ok) return { books: readCheckBooks(value) }
+    if (isObject(value) && typeof value.problem === 'string') return { problem: value.problem }
+  } catch {
+    // 아래에서 닿지 못했다고 알린다.
+  }
+  return { problem: OFFLINE }
 }
 
 export function stocksOf(notebook: Notebook): Stock[] {

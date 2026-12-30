@@ -35,8 +35,8 @@ export function Ranking() {
       <div className="tip-row">
         <h2 id="ranking-title">순위 TOP {TOP}</h2>
         <InfoTip label="순위를 매기는 방법">
-          모두 1,000만 원으로 시작해, 판 거래로 번 돈으로 매겨요. 가격은 각자 적은 것이라 아직
-          확인하지 않아요.
+          모두 1,000만 원으로 시작해, 판 거래로 번 돈으로 매겨요. 가격은 각자 적은 것이라, 실제
+          가격과 많이 다른 거래는 운영자가 순위에서 뺄 수 있어요.
         </InfoTip>
       </div>
       {ranks === undefined && <p>불러오고 있어요.</p>}

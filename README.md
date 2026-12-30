@@ -23,6 +23,7 @@ https://stocks.shamp.kr
 | 매매 일지    | `/journal`    |
 | 돌아보기     | `/review`     |
 | 설정         | `/settings`   |
+| 순위 확인    | `/check`      |
 | 연습장       | `/practice`   |
 
 `:id`는 `KRX-005930`, `NASDAQ-AAPL`처럼 시장과 종목 코드를 이은 것입니다.
@@ -38,7 +39,14 @@ https://stocks.shamp.kr
 
 ### 순위
 
-판 거래로 가장 많이 번 다섯 명을 보여 줍니다. 가격은 사용자가 적은 것이라 실제 시세와 맞는지는 확인하지 않습니다. 서버에 저장하기 전에 브라우저에만 적은 기록이 있는 공책은 처음으로 되돌릴 때까지 순위에서 빠집니다.
+판 거래로 가장 많이 번 다섯 명을 보여 줍니다. 가격은 사용자가 적은 것이라, 실제 가격과 많이 다른 거래는 운영자가 직접 보고 순위에서 뺍니다. 빼도 그 사람의 공책과 지갑은 바뀌지 않습니다. 서버에 저장하기 전에 브라우저에만 적은 기록이 있는 공책은 처음으로 되돌릴 때까지 순위에서 빠집니다.
+
+운영자는 `OWNER_NOTEBOOK`에 번호를 넣은 공책의 주인입니다. 설정에 생기는 "순위 확인"에서 상위 20명과 뺀 거래가 있는 사람의 거래를 봅니다. 다음 거래를 먼저 보여 주며, 자동으로 빼지는 않습니다.
+
+- 하루 안에 30% 이상, 또는 기간과 상관없이 100% 이상 오른 가격으로 판 거래
+- 10분 안에 다른 사람이 적은 같은 종목의 가격과 3% 이상 다른 거래
+
+확인은 사람이 그래프를 보고 합니다. TradingView 약관이 프로그램으로 가격을 읽어 견주는 것을 막으므로, 위젯에서 가격을 긁어 오지 않습니다.
 
 ### 저장
 
@@ -49,13 +57,14 @@ Vercel 함수(`api/`)가 DynamoDB 표 하나에 저장합니다. 표는 파티�
 | `DYNAMODB_TABLE_NAME` | 표 이름                                      |
 | `AWS_REGION`          | 표가 있는 지역                               |
 | `AWS_ROLE_ARN`        | Vercel OIDC로 맡는 역할. 비밀 키를 쓰지 않음 |
+| `OWNER_NOTEBOOK`      | 운영자 공책의 번호 6자리. 열쇠는 넣지 않음   |
 | `DYNAMODB_ENDPOINT`   | DynamoDB Local로 시험할 때만                 |
 
 `DYNAMODB_TABLE_NAME`이 없으면 `pnpm dev`는 메모리에 저장하고, 끄면 사라집니다.
 
 ### 시세 데이터
 
-그래프는 [TradingView 위젯](https://www.tradingview.com/widget-docs/)을 끼워 넣은 것입니다. 이 앱은 시세를 읽거나 저장하지 않습니다. 위젯이 한국거래소 종목을 지원하지 않아, 국내 종목은 네이버 증권과 TradingView를 새 창으로 엽니다.
+그래프는 [TradingView 위젯](https://www.tradingview.com/widget-docs/)을 끼워 넣은 것입니다. 출처 표시는 TradingView가 주는 모양 그대로 두어야 합니다. 이 앱은 시세를 읽거나 저장하지 않습니다. 위젯이 한국거래소 종목을 지원하지 않아, 국내 종목은 네이버 증권과 TradingView를 새 창으로 엽니다.
 
 시세를 읽지 않으므로 보유 주식의 현재 수익률은 사용자가 적은 가격으로만 계산합니다.
 
@@ -95,7 +104,7 @@ pnpm dev
 React 19, React Router 8(SPA), Vite 8, TypeScript 7을 씁니다.
 
 ```text
-api/              Vercel 함수 (`/api/notebook`, `/api/ranking`)
+api/              Vercel 함수 (`/api/notebook`, `/api/ranking`, `/api/check`)
 server/           함수가 하는 일과 DynamoDB
 app/
 ├── components/   함께 쓰는 화면 조각

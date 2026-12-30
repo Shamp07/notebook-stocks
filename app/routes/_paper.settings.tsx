@@ -1,4 +1,5 @@
 import { type SyntheticEvent, useRef, useState } from 'react'
+import { Link } from 'react-router'
 
 import { formatCode, formatKey, readCode } from '../notebook/code'
 import { NAME_MAX } from '../notebook/records'
@@ -213,7 +214,7 @@ function Reset({ count }: { count: number }) {
 
 export default function Settings() {
   const { name, records } = useNotebook()
-  const { code } = useAccount()
+  const { code, isOwner } = useAccount()
 
   return (
     <div className="settings">
@@ -221,6 +222,17 @@ export default function Settings() {
       <NameForm key={`${code} ${name}`} name={name} />
       <MyCode key={code} text={code} />
       <SwitchForm hasNotebook={code !== '' || records.length > 0} />
+      {isOwner && (
+        <section>
+          <h2>순위 확인</h2>
+          <p>순위에 오른 거래를 그래프와 견주어 보고, 가격이 맞지 않으면 순위에서 빼요.</p>
+          <div className="setting-actions">
+            <Link className="button" to="/check">
+              거래 확인하기
+            </Link>
+          </div>
+        </section>
+      )}
       <Reset count={records.length} />
     </div>
   )

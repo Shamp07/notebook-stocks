@@ -464,7 +464,7 @@ shamp-badge {
 
 .ranking li {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr);
   align-items: baseline;
   padding: 8px 4px;
   border-bottom: 1px solid var(--rule);
@@ -478,6 +478,11 @@ shamp-badge {
 
 .ranking li.mine {
   background: linear-gradient(transparent 45%, var(--marker) 45% 90%, transparent 90%);
+}
+
+.ranking li .pen {
+  grid-column: 2;
+  justify-self: end;
 }
 
 .ranking-name strong {
@@ -1102,7 +1107,7 @@ shamp-badge {
 
 .tv-chart.mini > div,
 .tv-chart.mini > p {
-  height: 180px;
+  height: 212px;
 }
 
 .tv-chart.full > div,
@@ -1113,6 +1118,45 @@ shamp-badge {
 .tradingview-widget-container,
 .tradingview-widget-container__widget {
   height: 100%;
+}
+
+/* 모눈이 출처 글자를 가리지 않게 한다. */
+.tradingview-widget-copyright {
+  background: #fbfbfa;
+}
+
+/* 출처 링크는 카드를 덮은 링크보다 위에 있어야 눌린다. */
+.stock-cards .tradingview-widget-copyright {
+  position: relative;
+  z-index: 2;
+  width: fit-content;
+  margin: 0 auto;
+}
+
+.check-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+  margin-top: 12px;
+}
+
+.check-book {
+  margin-top: 36px;
+}
+
+.check-book h2 small {
+  color: var(--pencil);
+  font-weight: 400;
+}
+
+.check-book .excluded .journal-trade {
+  text-decoration: line-through;
+}
+
+.check-book .doubt {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .tv-broken {

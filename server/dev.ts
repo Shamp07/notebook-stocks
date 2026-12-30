@@ -20,14 +20,15 @@ async function toRequest(request: IncomingMessage): Promise<Request> {
 
 function serve(middlewares: Connect.Server): void {
   const store = process.env.DYNAMODB_TABLE_NAME ? dynamoStore() : memoryStore()
-  const api = createApi({ store, readRate, now: Date.now })
+  const api = createApi({ store, readRate, now: Date.now, ownerId: process.env.OWNER_NOTEBOOK })
 
   const answer = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const incoming = await toRequest(request)
     const { pathname } = new URL(incoming.url)
-    const result = await guard(() =>
-      pathname === '/api/ranking' ? api.ranking() : api.notebook(incoming),
-    )
+    const result = await guard(() => {
+      if (pathname === '/api/ranking') return api.ranking()
+      return pathname === '/api/check' ? api.check(incoming) : api.notebook(incoming)
+    })
     response.writeHead(result.status, { 'Content-Type': 'application/json' })
     response.end(await result.text())
   }

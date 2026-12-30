@@ -3,7 +3,11 @@ import { type TradeRecord, wonOf } from './records'
 import { currencyOf } from './stocks'
 
 /** "14주를 980,000원에 샀다 (1주 70,000원)" */
-export function TradeText({ record }: { record: TradeRecord }) {
+export function TradeText({
+  record,
+}: {
+  record: Pick<TradeRecord, 'symbol' | 'side' | 'price' | 'rate' | 'quantity'>
+}) {
   const isBuy = record.side === 'buy'
   return (
     <>
