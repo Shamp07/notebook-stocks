@@ -64,7 +64,7 @@ function NoteDrawer(props: Props) {
   const { onClose } = props
 
   const pageLinks = links.map(({ title, path }) => (
-    <DrawerLink to={path} onClick={onClose}>
+    <DrawerLink key={path} to={path} onClick={onClose}>
       {title}
     </DrawerLink>
   ))

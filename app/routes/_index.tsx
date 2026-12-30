@@ -18,7 +18,7 @@ const Root = styled('article')`
     ${theme.breakpoints.up('lg')} {
       margin: 95px auto 0;
     }
-  `}}
+  `}
 `
 
 const LinkBadge = styled(Link)`
@@ -41,7 +41,7 @@ const LinkBadge = styled(Link)`
     ${theme.breakpoints.up('lg')} {
       margin-bottom: 25px;
     }
-  `}}
+  `}
 `
 
 const Title = styled('h1')`
@@ -66,7 +66,7 @@ const Title = styled('h1')`
       letter-spacing: -1.44px;
       padding-bottom: 8px;
     }
-  `}}
+  `}
 `
 
 const Description = styled('h3')`
@@ -171,7 +171,7 @@ export default function Home() {
         현실에서는 개미였던 내가 공책 위에서는 주식&nbsp;시장 거물?!
       </Description>
       <Actions>
-        <StartLink to={route.home}>
+        <StartLink to={route.popular}>
           <Typography>
             시작하기
           </Typography>

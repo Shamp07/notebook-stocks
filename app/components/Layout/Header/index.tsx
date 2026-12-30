@@ -122,7 +122,7 @@ function Header() {
     >
       <Typography
         variant="body2"
-        fontWeight="medium"
+        sx={{ fontWeight: 'medium' }}
       >
         {name}
       </Typography>

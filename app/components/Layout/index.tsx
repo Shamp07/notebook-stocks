@@ -9,7 +9,7 @@ import Header from './Header'
 
 const globalStyles = css`
   body {
-    background-image: url("textured-paper.jpg");
+    background-image: url("/textured-paper.jpg");
     color: #2e3032;
     font-feature-settings: "ss05";
   }
