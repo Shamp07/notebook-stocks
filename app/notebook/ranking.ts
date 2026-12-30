@@ -7,8 +7,8 @@ const KEEP = 200
 export interface Rank {
   id: string
   name: string
-  /** 판 거래로 번 돈을 처음 돈으로 나눈 값 */
-  ratio: number
+  /** 판 거래로 번 원. 모두 같은 돈으로 시작한다. */
+  profit: number
 }
 
 /** 모양이 맞는 것만 읽는다. */
@@ -18,18 +18,18 @@ export function readRanks(value: unknown): Rank[] {
     isObject(rank) &&
     typeof rank.id === 'string' &&
     typeof rank.name === 'string' &&
-    typeof rank.ratio === 'number'
-      ? [{ id: rank.id, name: rank.name, ratio: rank.ratio }]
+    typeof rank.profit === 'number'
+      ? [{ id: rank.id, name: rank.name, profit: rank.profit }]
       : [],
   )
 }
 
 /** 바뀐 공책으로 순위를 다시 매긴다. 이익이 없거나 `isCounted`가 아니면 빠진다. */
 export function rerank(ranks: Rank[], id: string, notebook: Notebook, isCounted: boolean): Rank[] {
-  const ratio = profitOf(notebook) / notebook.start
+  const profit = profitOf(notebook)
   const others = ranks.filter((rank) => rank.id !== id)
-  if (!isCounted || ratio <= 0) return others
-  return [...others, { id, name: notebook.name, ratio }]
-    .toSorted((a, b) => b.ratio - a.ratio)
+  if (!isCounted || profit <= 0) return others
+  return [...others, { id, name: notebook.name, profit }]
+    .toSorted((a, b) => b.profit - a.profit)
     .slice(0, KEEP)
 }

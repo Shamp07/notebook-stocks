@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { readCode } from '../notebook/code'
 import { type Rank, readRanks, TOP } from '../notebook/ranking'
 import { useAccount, useNotebook } from '../notebook/store'
-import { formatPercent } from '../lib/format'
+import { formatSignedWon } from '../lib/format'
 import { InfoTip } from './InfoTip'
 
 /** 판 거래로 가장 많이 번 사람들 */
@@ -35,7 +35,7 @@ export function Ranking() {
       <div className="tip-row">
         <h2 id="ranking-title">순위 TOP {TOP}</h2>
         <InfoTip label="순위를 매기는 방법">
-          판 거래로 번 돈이 처음 1,000만 원의 몇 %인지로 매겨요. 가격은 각자 적은 것이라 아직
+          모두 1,000만 원으로 시작해, 판 거래로 번 돈으로 매겨요. 가격은 각자 적은 것이라 아직
           확인하지 않아요.
         </InfoTip>
       </div>
@@ -44,13 +44,13 @@ export function Ranking() {
       {ranks?.length === 0 && <p>아직 아무도 없어요. 주식을 팔아 이익이 나면 여기에 올라요.</p>}
       {ranks && ranks.length > 0 && (
         <ol>
-          {ranks.map(({ id, name, ratio }) => (
+          {ranks.map(({ id, name, profit }) => (
             <li key={id} className={id === mine ? 'mine' : ''}>
               <span className="ranking-name">
                 <strong>{name || '이름 없음'}</strong>
                 <small>{id === mine ? '나' : id}</small>
               </span>
-              <span className="pen up">{formatPercent(ratio)}</span>
+              <span className="pen up">{formatSignedWon(profit)}</span>
             </li>
           ))}
         </ol>

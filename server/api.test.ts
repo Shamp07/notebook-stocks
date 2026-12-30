@@ -120,7 +120,7 @@ void test('이익이 큰 다섯 명만 순위에 보이고, 되돌리면 빠진�
   }
   const names = async () => (await ranks()).map(({ name }) => name)
   assert.deepEqual(await names(), ['6번', '5번', '4번', '3번', '2번'])
-  assert.equal((await ranks())[0]?.ratio, 0.006)
+  assert.equal((await ranks())[0]?.profit, 60_000)
   const { notebook } = await act(codes[1] ?? '', { type: 'reset' })
   assert.deepEqual([notebook.name, notebook.records.length], ['6번', 0])
   assert.deepEqual(await names(), ['5번', '4번', '3번', '2번', '1번'])
