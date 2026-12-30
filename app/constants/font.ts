@@ -3,6 +3,4 @@ const fontFamily = {
   singleday: 'Single Day',
 }
 
-export {
-  fontFamily,
-}
+export { fontFamily }

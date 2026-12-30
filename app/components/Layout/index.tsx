@@ -9,11 +9,11 @@ import Header from './Header'
 
 const globalStyles = css`
   body {
-    background-image: url("/textured-paper.jpg");
+    background-image: url('/textured-paper.jpg');
     color: #2e3032;
-    font-feature-settings: "ss05";
+    font-feature-settings: 'ss05';
   }
-  
+
   a {
     color: inherit;
     text-decoration: inherit;
@@ -35,9 +35,7 @@ function Layout({ children }: Props) {
       <CssBaseline />
       <Global styles={globalStyles} />
       <Header />
-      <Container maxWidth="xl">
-        {children}
-      </Container>
+      <Container maxWidth="xl">{children}</Container>
     </>
   )
 }

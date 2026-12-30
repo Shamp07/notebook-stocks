@@ -8,11 +8,7 @@ interface Props {
 }
 
 function Provider({ children }: Props) {
-  return (
-    <ThemeProvider theme={theme}>
-      {children}
-    </ThemeProvider>
-  )
+  return <ThemeProvider theme={theme}>{children}</ThemeProvider>
 }
 
 export default Provider

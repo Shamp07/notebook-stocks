@@ -36,11 +36,11 @@ const Title = styled(Link)`
   text-decoration: none;
   margin-right: 24px;
   font-family: ${fontFamily.singleday};
-  
+
   &:hover {
     color: black;
   }
-  
+
   ${({ theme }) => css`
     ${theme.breakpoints.down('md')} {
       margin-right: auto;
@@ -52,7 +52,8 @@ const Title = styled(Link)`
 const MenuBox = styled(Box)`
   ${({ theme }) => generateDisplayStyle(theme, 'down', 'md')}
 
-  & .MuiTouchRipple-root, & .MuiTouchRipple-child {
+  & .MuiTouchRipple-root,
+  & .MuiTouchRipple-child {
     border-radius: 6px;
   }
 `
@@ -60,7 +61,7 @@ const MenuBox = styled(Box)`
 const PageBox = styled(Box)`
   display: flex;
   gap: 24px;
-  
+
   ${({ theme }) => generateDisplayStyle(theme, 'up', 'md')}
 `
 
@@ -73,12 +74,12 @@ const PageLink = styled(NavLink)`
   color: #2b2118cc;
   font-weight: 700;
   transition-property: all;
-  transition-duration: .2s;
-  
+  transition-duration: 0.2s;
+
   &:hover {
     color: #2b2118;
   }
-  
+
   &.active {
     color: #2b2118;
   }
@@ -92,21 +93,25 @@ const PageLink = styled(NavLink)`
 const UnderBar = styled('span')`
   display: block;
   width: 0;
-  height: .125rem;
+  height: 0.125rem;
   transition-property: all;
-  transition-duration: .2s;
+  transition-duration: 0.2s;
 `
 
-const pages = [{
-  name: '인기 주식',
-  path: route.popular,
-}, {
-  name: '포트폴리오',
-  path: route.portfolio,
-}, {
-  name: '랭킹',
-  path: route.ranking,
-}]
+const pages = [
+  {
+    name: '인기 주식',
+    path: route.popular,
+  },
+  {
+    name: '포트폴리오',
+    path: route.portfolio,
+  },
+  {
+    name: '랭킹',
+    path: route.ranking,
+  },
+]
 
 function Header() {
   const [open, setOpen] = useState(false)
@@ -116,14 +121,8 @@ function Header() {
   }
 
   const pageLinks = pages.map(({ name, path }) => (
-    <PageLink
-      to={path}
-      key={path}
-    >
-      <Typography
-        variant="body2"
-        sx={{ fontWeight: 'medium' }}
-      >
+    <PageLink to={path} key={path}>
+      <Typography variant="body2" sx={{ fontWeight: 'medium' }}>
         {name}
       </Typography>
       <UnderBar />
@@ -136,30 +135,17 @@ function Header() {
         <Toolbar disableGutters>
           <InnerBox>
             <Title to={route.home}>
-              <Icon
-                fontSize="large"
-                component={TitleIcon}
-              />
+              <Icon fontSize="large" component={TitleIcon} />
               공책 주식
             </Title>
             <MenuBox>
-              <IconButton
-                size="large"
-                onClick={toggleDrawer(true)}
-                color="inherit"
-              >
+              <IconButton size="large" onClick={toggleDrawer(true)} color="inherit">
                 <MenuIcon />
               </IconButton>
-              <Drawer
-                open={open}
-                onClose={toggleDrawer(false)}
-                anchor="right"
-              />
+              <Drawer open={open} onClose={toggleDrawer(false)} anchor="right" />
             </MenuBox>
           </InnerBox>
-          <PageBox>
-            {pageLinks}
-          </PageBox>
+          <PageBox>{pageLinks}</PageBox>
         </Toolbar>
       </Container>
     </AppBar>

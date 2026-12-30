@@ -1,9 +1,5 @@
 function Popular() {
-  return (
-    <div>
-      Welcome to Popular Page!
-    </div>
-  )
+  return <div>Welcome to Popular Page!</div>
 }
 
 export default Popular

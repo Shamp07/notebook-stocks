@@ -10,6 +10,4 @@ function generateDisplayStyle(theme: Theme, condition: 'down' | 'up', key: Break
   `
 }
 
-export {
-  generateDisplayStyle,
-}
+export { generateDisplayStyle }

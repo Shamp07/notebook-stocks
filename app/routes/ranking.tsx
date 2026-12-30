@@ -1,9 +1,5 @@
 function Ranking() {
-  return (
-    <div>
-      Welcome to Ranking Page!
-    </div>
-  )
+  return <div>Welcome to Ranking Page!</div>
 }
 
 export default Ranking

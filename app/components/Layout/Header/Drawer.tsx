@@ -23,8 +23,9 @@ const DrawerHeader = styled(Box)`
   align-items: center;
   height: 64px;
   font-size: 1.125rem;
-  
-  & .MuiTouchRipple-root, & .MuiTouchRipple-child {
+
+  & .MuiTouchRipple-root,
+  & .MuiTouchRipple-child {
     border-radius: 6px;
   }
 `
@@ -37,24 +38,29 @@ const DrawerList = styled(Box)`
 
 const DrawerLink = styled(Link)`
   display: flex;
-  padding: .75rem .5rem;
+  padding: 0.75rem 0.5rem;
   font-size: 1.125rem;
   font-weight: 500;
 `
 
-const links = [{
-  title: '홈',
-  path: route.home,
-}, {
-  title: '인기 주식',
-  path: route.popular,
-}, {
-  title: '포트폴리오',
-  path: route.portfolio,
-}, {
-  title: '랭킹',
-  path: route.ranking,
-}]
+const links = [
+  {
+    title: '홈',
+    path: route.home,
+  },
+  {
+    title: '인기 주식',
+    path: route.popular,
+  },
+  {
+    title: '포트폴리오',
+    path: route.portfolio,
+  },
+  {
+    title: '랭킹',
+    path: route.ranking,
+  },
+]
 
 interface Props extends DrawerProps {
   onClose: () => void
@@ -72,25 +78,17 @@ function NoteDrawer(props: Props) {
   const drawerList = (
     <Box>
       <DrawerHeader>
-        <Typography variant="h6">
-          메뉴
-        </Typography>
+        <Typography variant="h6">메뉴</Typography>
         <IconButton onClick={onClose}>
           <CloseIcon />
         </IconButton>
       </DrawerHeader>
       <Divider />
-      <DrawerList>
-        {pageLinks}
-      </DrawerList>
+      <DrawerList>{pageLinks}</DrawerList>
     </Box>
   )
 
-  return (
-    <Drawer {...props}>
-      {drawerList}
-    </Drawer>
-  )
+  return <Drawer {...props}>{drawerList}</Drawer>
 }
 
 export default NoteDrawer

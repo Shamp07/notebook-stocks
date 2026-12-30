@@ -13,7 +13,7 @@ const Root = styled('article')`
   justify-content: center;
   align-items: center;
   margin: 60px auto 0;
-  
+
   ${({ theme }) => css`
     ${theme.breakpoints.up('lg')} {
       margin: 95px auto 0;
@@ -26,17 +26,17 @@ const LinkBadge = styled(Link)`
   font-style: normal;
   font-weight: 500;
   line-height: normal;
-  letter-spacing: -.3px;
+  letter-spacing: -0.3px;
   display: inline-flex;
   padding: 6px 16px;
   align-items: center;
   gap: 8px;
   border-radius: 100px;
-  border: 1px solid rgb(43, 33, 24, .5);
-  background: radial-gradient(1686.42% 113.39% at 83.25% 2.56%, #2B21181a, #2B211800);
+  border: 1px solid rgb(43, 33, 24, 0.5);
+  background: radial-gradient(1686.42% 113.39% at 83.25% 2.56%, #2b21181a, #2b211800);
   box-shadow: none;
   margin-bottom: 40px;
-  
+
   ${({ theme }) => css`
     ${theme.breakpoints.up('lg')} {
       margin-bottom: 25px;
@@ -50,11 +50,11 @@ const Title = styled('h1')`
   margin-top: 0;
   font-size: 2.75rem;
   line-height: 120%;
-  letter-spacing: -.88px;
-  color: #2B2118;
+  letter-spacing: -0.88px;
+  color: #2b2118;
   text-align: center;
   font-weight: 600;
-  
+
   ${({ theme }) => css`
     ${theme.breakpoints.up('md')} {
       font-size: 4rem;
@@ -75,7 +75,7 @@ const Description = styled('h3')`
   font-style: normal;
   font-weight: 400;
   line-height: 150%;
-  letter-spacing: -.4px;
+  letter-spacing: -0.4px;
   text-wrap: balance;
   cursor: default;
   margin-bottom: 25px;
@@ -101,20 +101,22 @@ const StartLink = styled(Link)`
   font-style: normal;
   font-weight: 500;
   line-height: 1;
-  text-shadow: 0 0 2px rgba(0, 0, 0, .2);
-  transition: all .2s ease-in-out;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s ease-in-out;
   width: fit-content;
   position: relative;
-  background: radial-gradient(141.42% 141.42% at 100% 0%, #fff6, #fff0),
+  background:
+    radial-gradient(141.42% 141.42% at 100% 0%, #fff6, #fff0),
     radial-gradient(140.35% 140.35% at 100% 94.74%, #2e3032, #2e303200),
-    radial-gradient(89.94% 89.94% at 18.42% 15.79%, #2B2118, #2B211800);
+    radial-gradient(89.94% 89.94% at 18.42% 15.79%, #2b2118, #2b211800);
   cursor: pointer;
-  
+
   &:hover {
     transform: translate3d(0, -2px, 0);
-    background: radial-gradient(141.42% 141.42% at 100% 0%, #ffffff80, #fff0),
+    background:
+      radial-gradient(141.42% 141.42% at 100% 0%, #ffffff80, #fff0),
       radial-gradient(140.35% 140.35% at 100% 94.74%, #2e3032, #2e303200),
-      radial-gradient(89.94% 89.94% at 18.42% 15.79%, #2B2118, #2B211800);
+      radial-gradient(89.94% 89.94% at 18.42% 15.79%, #2b2118, #2b211800);
   }
 `
 
@@ -123,20 +125,20 @@ const RepositoryLink = styled(Link)`
   padding: 10px 18px;
   justify-content: center;
   align-items: center;
-  border: 1px solid rgb(43, 33, 24, .5);
+  border: 1px solid rgb(43, 33, 24, 0.5);
   gap: 8px;
   border-radius: 8px;
   font-size: 16px;
   font-style: normal;
   font-weight: 500;
   line-height: 24px;
-  text-shadow: 0 0 2px rgba(0, 0, 0, .2);
-  transition: all .2s ease-in-out;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s ease-in-out;
   width: fit-content;
 
   &:hover {
     transform: translate3d(0, -2px, 0);
-    border-color: rgb(43, 33, 24, .3);
+    border-color: rgb(43, 33, 24, 0.3);
   }
 `
 
@@ -151,11 +153,7 @@ const GITHUB_REPOSITORY_URL = 'https://github.com/Shamp07/notebook-stocks'
 export default function Home() {
   return (
     <Root>
-      <LinkBadge
-        to={GITHUB_PROFILE_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
+      <LinkBadge to={GITHUB_PROFILE_URL} target="_blank" rel="noopener noreferrer">
         <ShampIcon />
         <span>Shamp Project 2025</span>
       </LinkBadge>
@@ -172,19 +170,11 @@ export default function Home() {
       </Description>
       <Actions>
         <StartLink to={route.popular}>
-          <Typography>
-            시작하기
-          </Typography>
+          <Typography>시작하기</Typography>
         </StartLink>
-        <RepositoryLink
-          to={GITHUB_REPOSITORY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <RepositoryLink to={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">
           <Github />
-          <Typography>
-            Github
-          </Typography>
+          <Typography>Github</Typography>
         </RepositoryLink>
       </Actions>
     </Root>
