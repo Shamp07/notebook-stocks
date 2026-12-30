@@ -64,4 +64,4 @@ public/           배경 이미지, 파비콘
 
 ## 배포
 
-서버 없이 동작하는 SPA이므로 `build/client`를 정적 호스팅에 올리면 됩니다. `/popular` 같은 주소로 바로 접속할 수 있도록, 없는 경로는 `index.html`로 응답하게 설정해야 합니다.
+서버 없이 동작하는 SPA이며 Vercel에 배포합니다. 빌드 명령, 출력 폴더(`build/client`), 없는 경로를 `index.html`로 돌리는 설정은 `vercel.json`에 있습니다.
