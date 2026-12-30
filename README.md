@@ -1,28 +1,33 @@
 # 공책 주식
 
-공책 위에서 주식 거래를 연습하는 모의투자 웹앱입니다. 실제 돈을 쓰지 않고 매매를 연습하는 것을 목표로 하며, 화면은 종이 질감의 공책을 콘셉트로 합니다.
+가상의 1,000만 원으로 주식을 사고팔고, 왜 그랬는지 적어 두는 모의투자 공책입니다.
 
-> 개발 초기 단계입니다. 아직 시세 조회와 매매 기능은 없습니다.
+https://stocks.shamp.kr
 
-## 진행 상황
+## 어떻게 쓰나요
 
-| 화면       | 경로         | 상태    |
-| ---------- | ------------ | ------- |
-| 홈         | `/`          | 완료    |
-| 인기 주식  | `/popular`   | 준비 중 |
-| 포트폴리오 | `/portfolio` | 준비 중 |
-| 랭킹       | `/ranking`   | 준비 중 |
+1. 표지에 이름을 쓰고 공책을 폅니다.
+2. 시세표에서 종목을 골라 이유와 함께 사고팝니다.
+3. **하루 넘기기**를 누르면 책장이 넘어가고 다음 날 시세가 나옵니다.
+4. 매매 일지에서 그때 적은 이유와 결과를 함께 읽습니다.
 
-## 기술 스택
+회사와 시세는 모두 지어낸 것입니다. 시세는 공책마다 다르게 만들어지며, 수수료와 세금은 계산하지 않습니다. 기록은 서버로 보내지 않고 브라우저(localStorage)에만 저장합니다.
 
-- React 19, TypeScript 7
-- React Router 8 (프레임워크 모드, SPA)
-- Vite 8
-- MUI 9, Emotion
-- Lightweight Charts 5
-- oxlint(코드 검사), oxfmt(코드 정리)
+| 화면       | 경로          |
+| ---------- | ------------- |
+| 표지       | `/`           |
+| 시세표     | `/market`     |
+| 종목, 주문 | `/stocks/:id` |
+| 내 주식    | `/portfolio`  |
+| 매매 일지  | `/journal`    |
 
-## 시작하기
+## 디자인 규칙
+
+- **종이:** 모든 화면의 바탕은 `public/textured-paper.jpg`의 종이 질감입니다.
+- **글씨:** 공책에 인쇄된 글자는 IBM Plex Sans KR, 쓴 사람이 적은 글자와 숫자는 Gaegu입니다.
+- **색:** 빨간펜은 오름과 사기, 파란펜은 내림과 팔기, 형광펜은 지금 고른 것입니다.
+
+## 개발
 
 Node.js 22.22.0 이상과 [pnpm](https://pnpm.io/)이 필요합니다.
 
@@ -31,37 +36,38 @@ pnpm install
 pnpm dev
 ```
 
-개발 서버는 기본으로 http://localhost:5173 에서 열립니다.
+| 명령어           | 설명                                    |
+| ---------------- | --------------------------------------- |
+| `pnpm dev`       | 개발 서버 실행                          |
+| `pnpm test`      | 거래와 시세 계산 테스트                 |
+| `pnpm typecheck` | 타입 검사                               |
+| `pnpm lint`      | 코드 검사 (`pnpm lint:fix`로 자동 수정) |
+| `pnpm format`    | 코드 정리                               |
+| `pnpm build`     | 프로덕션 빌드 (`build/client`에 생성)   |
+| `pnpm preview`   | 빌드 결과 미리보기                      |
 
-## 명령어
-
-| 명령어              | 설명                                  |
-| ------------------- | ------------------------------------- |
-| `pnpm dev`          | 개발 서버 실행                        |
-| `pnpm build`        | 프로덕션 빌드 (`build/client`에 생성) |
-| `pnpm preview`      | 빌드 결과 미리보기                    |
-| `pnpm typecheck`    | 라우트 타입 생성 후 타입 검사         |
-| `pnpm lint`         | 코드 검사 (oxlint)                    |
-| `pnpm lint:fix`     | 자동으로 고칠 수 있는 문제 수정       |
-| `pnpm format`       | 코드 정리 (oxfmt)                     |
-| `pnpm format:check` | 코드 정리 여부만 확인                 |
-
-## 폴더 구조
+React 19, React Router 8(SPA), Vite 8, TypeScript 7을 씁니다.
 
 ```text
 app/
-├── assets/       아이콘
-├── components/   공통 컴포넌트 (레이아웃, 차트, 공책 UI)
-├── constants/    경로, 폰트 상수
+├── components/   화면 조각 (그래프, 주문 쪽지)
+├── game/         시세와 거래 계산, 저장
 ├── routes/       페이지 (파일 이름이 곧 경로)
-├── theme/        MUI 테마
-├── utils/        스타일 유틸리티
-├── layout.tsx    모든 페이지에 적용되는 레이아웃
-├── root.tsx      HTML 문서 틀과 오류 화면
-└── routes.ts     라우트 설정
-public/           배경 이미지, 파비콘
+└── styles/       전체 스타일
+public/badge/     Shamp Project 공용 뱃지
 ```
+
+## Shamp Project 뱃지
+
+Shamp Project 제품들이 함께 쓰는 뱃지입니다. 누르면 같은 해에 만든 프로젝트 목록이 열립니다. 프레임워크와 상관없이 두 줄이면 붙습니다.
+
+```html
+<script type="module" src="https://stocks.shamp.kr/badge/shamp-badge.js"></script>
+<shamp-badge project="프로젝트-id"></shamp-badge>
+```
+
+새 프로젝트는 `public/badge/projects.json`에 한 번만 추가하면 모든 제품의 목록에 나타납니다. `compact` 속성을 주면 좁은 화면에서 연도만 보이고, 색과 모서리는 `--shamp-badge-ink`, `--shamp-badge-surface`, `--shamp-badge-line`, `--shamp-badge-radius`로 바꿉니다.
 
 ## 배포
 
-서버 없이 동작하는 SPA이며 Vercel에 배포합니다. 빌드 명령, 출력 폴더(`build/client`), 없는 경로를 `index.html`로 돌리는 설정은 `vercel.json`에 있습니다.
+`main`에 푸시하면 Vercel이 자동으로 배포합니다. 설정은 `vercel.json`에 있습니다.

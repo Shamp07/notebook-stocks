@@ -1,25 +1,16 @@
+import '@fontsource/gaegu/700.css'
+import '@fontsource/ibm-plex-sans-kr/400.css'
+import '@fontsource/ibm-plex-sans-kr/600.css'
+import './styles/app.css'
+
 import type { ReactNode } from 'react'
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router'
-import type { Route } from './+types/root'
 
-export const links: Route.LinksFunction = () => [
-  { rel: 'preconnect', href: 'https://cdn.jsdelivr.net' },
-  { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-  { rel: 'preconnect', href: 'https://fonts.gstatic.com' },
-  {
-    rel: 'preload',
-    as: 'style',
-    href: 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css',
-  },
-  {
-    rel: 'stylesheet',
-    href: 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css',
-  },
-  {
-    rel: 'stylesheet',
-    href: 'https://fonts.googleapis.com/css2?family=Single+Day&display=swap&text=공책주식',
-  },
-]
+import type { Route } from './+types/root'
+import { LostPage } from './components/LostPage'
+import { SiteHeader } from './components/SiteHeader'
+
+const description = '가상의 1,000만 원으로 사고팔고, 왜 그랬는지 적어 두는 모의투자 공책'
 
 interface Props {
   children: ReactNode
@@ -30,11 +21,15 @@ export function Layout({ children }: Props) {
     <html lang="ko">
       <head>
         <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="description" content={description} />
+        <meta name="theme-color" content="#dedede" />
+        <meta property="og:title" content="공책 주식" />
+        <meta property="og:description" content={description} />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-        <title>공책 주식</title>
         <Meta />
         <Links />
+        <script type="module" src="/badge/shamp-badge.js" />
       </head>
       <body>
         {children}
@@ -45,33 +40,29 @@ export function Layout({ children }: Props) {
   )
 }
 
+export const meta: Route.MetaFunction = () => [{ title: '공책 주식' }]
+
+export function HydrateFallback() {
+  return null
+}
+
 export default function App() {
-  return <Outlet />
+  return (
+    <>
+      <SiteHeader />
+      <Outlet />
+    </>
+  )
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = 'Oops!'
-  let details = 'An unexpected error occurred.'
-  let stack: string | undefined
-
-  if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? '404' : 'Error'
-    details =
-      error.status === 404 ? 'The requested page could not be found.' : error.statusText || details
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message
-    stack = error.stack
-  }
+  const isMissing = isRouteErrorResponse(error) && error.status === 404
+  const detail = import.meta.env.DEV && error instanceof Error ? error.stack : undefined
 
   return (
-    <main>
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre>
-          <code>{stack}</code>
-        </pre>
-      )}
-    </main>
+    <>
+      <SiteHeader />
+      <LostPage isMissing={isMissing} detail={detail} />
+    </>
   )
 }

@@ -1,0 +1,12 @@
+{
+  "year": 2027,
+  "home": "https://github.com/Shamp07",
+  "projects": [
+    {
+      "id": "notebook-stocks",
+      "name": "공책 주식",
+      "description": "가상의 돈으로 연습하는 모의투자 공책",
+      "url": "https://stocks.shamp.kr"
+    }
+  ]
+}
