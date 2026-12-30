@@ -1,106 +1,61 @@
-import { useState } from 'react'
-import { data, Link } from 'react-router'
+import { data, Link, useNavigate, useSearchParams } from 'react-router'
 
 import { Change } from '../components/Change'
-import { OrderSlip } from '../components/OrderSlip'
-import { type ChartNote, PenChart } from '../components/PenChart'
-import { changeOn, findStock, HISTORY_DAYS, pricesUntil, readLedger } from '../game/engine'
-import { formatNumber, formatPercent, formatSignedWon, formatWon } from '../game/format'
-import { useNotebook } from '../game/store'
+import { formatMoney, formatNumber, formatSignedMoney, formatTime } from '../lib/format'
+import { lastPriceOf, readLedger, sortRecords } from '../notebook/records'
+import { RecordSlip } from '../notebook/RecordSlip'
+import { codeOf, currencyOf, symbolFromPath } from '../notebook/stocks'
+import { nameOf, useNotebook } from '../notebook/store'
+import { StockChart } from '../notebook/StockChart'
 import type { Route } from './+types/_paper.stocks.$id'
 
 export function clientLoader({ params }: Route.ClientLoaderArgs) {
-  const stock = findStock(params.id)
+  const symbol = symbolFromPath(params.id)
   // eslint-disable-next-line typescript/only-throw-error -- React Router가 404 화면을 띄우는 방식
-  if (!stock) throw data(null, { status: 404 })
-  return { stock }
+  if (!symbol) throw data(null, { status: 404 })
+  return { symbol }
 }
 
-export const meta: Route.MetaFunction = ({ params }) => [
-  { title: `${findStock(params.id)?.name ?? '없는 종목'} - 공책 주식` },
-]
-
-const ranges = [
-  { label: '2주', days: 10 },
-  { label: '한 달', days: 20 },
-  { label: '석 달', days: 60 },
-]
-
 export default function StockPage({ loaderData }: Route.ComponentProps) {
-  const { stock } = loaderData
+  const { symbol } = loaderData
   const notebook = useNotebook()
-  const { seed, day, trades } = notebook
-  const [range, setRange] = useState(20)
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
 
-  const all = pricesUntil(seed, stock, day)
-  const values = all.slice(-range)
-  const price = values.at(-1) ?? stock.basePrice
-  const first = values[0] ?? price
-  const offset = all.length - values.length
-  const holding = readLedger(trades).holdings.find((item) => item.stock.id === stock.id)
-
-  const dayOf = (index: number) => offset + index - HISTORY_DAYS + 1
-  const labelOf = (index: number) => {
-    const ago = day - dayOf(index)
-    return ago === 0 ? '오늘' : `${String(ago)}일 전`
-  }
-
-  const notes = new Map<string, ChartNote>()
-  for (const trade of trades) {
-    const index = trade.day + HISTORY_DAYS - 1 - offset
-    if (trade.stockId !== stock.id || index < 0) continue
-    const isBuy = trade.side === 'buy'
-    notes.set(`${trade.side}${String(index)}`, {
-      index,
-      text: isBuy ? '샀다' : '팔았다',
-      tone: isBuy ? 'up' : 'down',
-    })
-  }
+  const name = nameOf(notebook, symbol)
+  const currency = currencyOf(symbol)
+  const own = sortRecords(notebook.records.filter((record) => record.symbol === symbol))
+  const editing = own.find((record) => String(record.id) === params.get('edit'))
+  const side = params.get('side') === 'sell' ? 'sell' : 'buy'
+  const holding = readLedger(notebook.records).holdings.find((item) => item.symbol === symbol)
+  const last = lastPriceOf(notebook, symbol)
 
   return (
     <>
+      <title>{`${name} - 공책 주식`}</title>
       <Link className="back" to="/market">
-        ← 시세표
+        ← 종목
       </Link>
-      <div className="stock-head">
-        <div>
-          <h1>{stock.name}</h1>
-          <p>{stock.about}</p>
-        </div>
-        <p className="stock-price">
-          <span className="written">{formatWon(price)}</span>
-          <Change ratio={changeOn(seed, stock, day)} />
-        </p>
-      </div>
+      <h1>
+        {name} <small className="stock-code">{codeOf(symbol)}</small>
+      </h1>
 
-      <div className="stock-body">
+      <div className="stock-body with-slip">
+        <StockChart symbol={symbol} name={name} />
+        <RecordSlip
+          key={`${symbol} ${side} ${String(editing?.id)}`}
+          notebook={notebook}
+          symbol={symbol}
+          initialSide={side}
+          editing={editing}
+          onEdited={() => {
+            void navigate('/journal')
+          }}
+        />
         <div>
-          <PenChart
-            values={values}
-            labelOf={labelOf}
-            notes={[...notes.values()]}
-            summary={`${labelOf(0)} ${formatWon(first)}에서 오늘 ${formatWon(price)}으로 ${formatPercent(price / first - 1)}`}
-          />
-          <fieldset className="choices">
-            <legend className="visually-hidden">그래프 기간</legend>
-            {ranges.map(({ label, days }) => (
-              <label key={days}>
-                <input
-                  type="radio"
-                  name="range"
-                  checked={range === days}
-                  onChange={() => {
-                    setRange(days)
-                  }}
-                />
-                <span>{label}</span>
-              </label>
-            ))}
-          </fieldset>
-
-          {holding && (
+          {holding && last && (
             <section>
-              <h2>내가 가진 {stock.name}</h2>
+              <h2>내가 가진 {name}</h2>
               <dl className="form-lines">
                 <div>
                   <dt>수량</dt>
@@ -108,22 +63,43 @@ export default function StockPage({ loaderData }: Route.ComponentProps) {
                 </div>
                 <div>
                   <dt>평균 산 가격</dt>
-                  <dd>{formatWon(holding.cost / holding.quantity)}</dd>
+                  <dd>{formatMoney(holding.cost / holding.quantity, currency)}</dd>
                 </div>
                 <div>
-                  <dt>지금 팔면</dt>
+                  <dt>마지막에 적은 {formatMoney(last.price, currency)}이면</dt>
                   <dd>
                     <Change
-                      amount={formatSignedWon(price * holding.quantity - holding.cost)}
-                      ratio={(price * holding.quantity) / holding.cost - 1}
+                      amount={formatSignedMoney(
+                        last.price * holding.quantity - holding.cost,
+                        currency,
+                      )}
+                      ratio={(last.price * holding.quantity) / holding.cost - 1}
                     />
                   </dd>
                 </div>
               </dl>
             </section>
           )}
+
+          {own.length > 0 && (
+            <section>
+              <h2>여기에 적은 거래</h2>
+              <ul className="own-records">
+                {own.toReversed().map((record) => (
+                  <li key={record.id}>
+                    <span>{formatTime(record.at)}</span>
+                    <span>
+                      {formatNumber(record.quantity)}주를 {formatMoney(record.price, currency)}에{' '}
+                      <strong className={`pen ${record.side === 'buy' ? 'up' : 'down'}`}>
+                        {record.side === 'buy' ? '샀다' : '팔았다'}
+                      </strong>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
-        <OrderSlip key={stock.id} notebook={notebook} stock={stock} />
       </div>
     </>
   )

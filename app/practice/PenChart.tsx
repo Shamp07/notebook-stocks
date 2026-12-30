@@ -1,6 +1,6 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 
-import { directionOf, formatNumber } from '../game/format'
+import { directionOf, formatNumber } from '../lib/format'
 
 export interface ChartNote {
   index: number

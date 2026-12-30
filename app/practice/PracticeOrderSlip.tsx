@@ -9,9 +9,9 @@ import {
   priceOn,
   type Side,
   type Stock,
-} from '../game/engine'
-import { formatNumber, formatWon } from '../game/format'
-import { updateNotebook } from '../game/store'
+} from './engine'
+import { formatNumber, formatWon } from '../lib/format'
+import { updateNotebook } from './store'
 
 const portions = [
   { label: '10%', ratio: 0.1 },
@@ -24,7 +24,7 @@ interface Props {
   stock: Stock
 }
 
-export function OrderSlip({ notebook, stock }: Props) {
+export function PracticeOrderSlip({ notebook, stock }: Props) {
   const [side, setSide] = useState<Side>('buy')
   const [input, setInput] = useState('1')
   const [memo, setMemo] = useState('')
@@ -165,7 +165,7 @@ export function OrderSlip({ notebook, stock }: Props) {
       <p className="slip-message" role="status">
         {message && (
           <>
-            {message} <Link to="/journal">일지에서 보기</Link>
+            {message} <Link to="/practice/journal">일지에서 보기</Link>
           </>
         )}
       </p>

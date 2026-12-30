@@ -1,4 +1,4 @@
-import { directionOf, formatPercent } from '../game/format'
+import { directionOf, formatPercent } from '../lib/format'
 
 interface Props {
   ratio: number

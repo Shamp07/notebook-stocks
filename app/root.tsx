@@ -10,7 +10,7 @@ import type { Route } from './+types/root'
 import { LostPage } from './components/LostPage'
 import { SiteHeader } from './components/SiteHeader'
 
-const description = '가상의 1,000만 원으로 사고팔고, 왜 그랬는지 적어 두는 모의투자 공책'
+const description = '진짜 그래프를 보고, 가상의 돈으로 사고판 가격과 이유를 직접 적는 모의투자 공책'
 
 interface Props {
   children: ReactNode

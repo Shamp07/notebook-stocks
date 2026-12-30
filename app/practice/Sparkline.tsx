@@ -1,4 +1,4 @@
-import { directionOf } from '../game/format'
+import { directionOf } from '../lib/format'
 
 export function Sparkline({ values }: { values: number[] }) {
   const min = Math.min(...values)

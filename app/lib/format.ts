@@ -1,0 +1,56 @@
+const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
+
+export type Direction = 'up' | 'down' | 'flat'
+
+export function directionOf(value: number): Direction {
+  if (value > 0) return 'up'
+  return value < 0 ? 'down' : 'flat'
+}
+
+export function formatNumber(value: number): string {
+  return number.format(value)
+}
+
+export function formatWon(value: number): string {
+  return `${number.format(value)}원`
+}
+
+function signOf(value: number): string {
+  if (value > 0) return '+'
+  return value < 0 ? '−' : ''
+}
+
+export function formatSignedWon(value: number): string {
+  const rounded = Math.round(value)
+  return `${signOf(rounded)}${number.format(Math.abs(rounded))}원`
+}
+
+export function formatPercent(ratio: number): string {
+  const percent = Math.round(ratio * 1000) / 10
+  return `${signOf(percent)}${Math.abs(percent).toFixed(1)}%`
+}
+
+const dollar = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+export function formatMoney(value: number, currency: 'KRW' | 'USD'): string {
+  if (currency === 'KRW') return formatWon(value)
+  return `${value < 0 ? '−' : ''}$${dollar.format(Math.abs(value))}`
+}
+
+export function formatSignedMoney(value: number, currency: 'KRW' | 'USD'): string {
+  return `${value > 0 ? '+' : ''}${currency === 'KRW' && value < 0 ? '−' : ''}${formatMoney(
+    currency === 'KRW' ? Math.abs(value) : value,
+    currency,
+  )}`
+}
+
+/** `2027-01-05T10:30`을 `1월 5일 10:30`으로 */
+export function formatTime(at: string): string {
+  const [date = '', time = ''] = at.split('T')
+  const [year, month, day] = date.split('-')
+  const prefix = Number(year) === new Date().getFullYear() ? '' : `${year ?? ''}년 `
+  return `${prefix}${String(Number(month))}월 ${String(Number(day))}일 ${time}`
+}

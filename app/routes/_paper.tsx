@@ -1,25 +1,19 @@
-import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 
-import { formatWon } from '../game/format'
-import { readLedger, totalAssets } from '../game/engine'
-import { updateNotebook, useNotebook } from '../game/store'
+import { formatMoney } from '../lib/format'
+import { readLedger } from '../notebook/records'
+import { useNotebook } from '../notebook/store'
 
 const tabs = [
-  { to: '/market', label: '시세표' },
+  { to: '/market', label: '종목' },
   { to: '/portfolio', label: '내 주식' },
   { to: '/journal', label: '매매 일지' },
+  { to: '/review', label: '돌아보기' },
 ]
 
 export default function Paper() {
-  const notebook = useNotebook()
+  const { cash } = readLedger(useNotebook().records)
   const { pathname } = useLocation()
-  const [turns, setTurns] = useState(0)
-
-  const handleNextDay = () => {
-    updateNotebook((current) => ({ ...current, day: current.day + 1 }))
-    setTurns((count) => count + 1)
-  }
 
   return (
     <div className="notebook">
@@ -37,29 +31,21 @@ export default function Paper() {
         ))}
       </nav>
       <div className="sheet">
-        <div className="dateline">
+        <div className="dateline wallets">
           <dl>
-            <div aria-live="polite">
-              <dt>날짜</dt>
-              <dd>{notebook.day}일째</dd>
+            <div>
+              <dt>원 지갑</dt>
+              <dd>{formatMoney(cash.KRW, 'KRW')}</dd>
             </div>
             <div>
-              <dt>총자산</dt>
-              <dd>{formatWon(totalAssets(notebook))}</dd>
-            </div>
-            <div className="dateline-cash">
-              <dt>현금</dt>
-              <dd>{formatWon(readLedger(notebook.trades).cash)}</dd>
+              <dt>달러 지갑</dt>
+              <dd>{formatMoney(cash.USD, 'USD')}</dd>
             </div>
           </dl>
-          <button className="button next-day" type="button" onClick={handleNextDay}>
-            하루 넘기기
-          </button>
         </div>
         <main>
           <Outlet />
         </main>
-        {turns > 0 && <div key={turns} className="turning-page" aria-hidden="true" />}
       </div>
     </div>
   )

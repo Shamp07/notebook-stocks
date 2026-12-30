@@ -1,38 +1,14 @@
 import { type SyntheticEvent, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
-import { formatWon } from '../game/format'
-import { NAME_MAX, pricesUntil, stocks, totalAssets } from '../game/engine'
-import { updateNotebook, useNotebook } from '../game/store'
-
-/** 표지 그림. 지금 공책의 첫 종목 가격을 그대로 그린다. */
-function CoverDrawing({ seed, day }: { seed: number; day: number }) {
-  const [stock] = stocks
-  if (!stock) return null
-  const prices = pricesUntil(seed, stock, day).slice(-40)
-  const min = Math.min(...prices)
-  const span = Math.max(...prices) - min || 1
-  const points = prices.map((price, index) => ({
-    x: 14 + (index / (prices.length - 1)) * 292,
-    y: 128 - ((price - min) / span) * 104,
-  }))
-  const high = points.reduce((best, point) => (point.y < best.y ? point : best))
-  const low = points.reduce((best, point) => (point.y > best.y ? point : best))
-
-  return (
-    <svg className="cover-drawing" viewBox="0 0 320 150" aria-hidden="true">
-      <polyline points={points.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')} />
-      <circle className="low" cx={low.x} cy={low.y} r="11" />
-      <circle className="high" cx={high.x} cy={high.y} r="11" />
-    </svg>
-  )
-}
+import { NAME_MAX } from '../notebook/records'
+import { updateNotebook, useNotebook } from '../notebook/store'
 
 export default function Cover() {
   const notebook = useNotebook()
   const navigate = useNavigate()
   const [name, setName] = useState(notebook.name)
-  const isUsed = notebook.day > 1 || notebook.trades.length > 0
+  const count = notebook.records.length
 
   const handleSubmit = (event: SyntheticEvent) => {
     event.preventDefault()
@@ -49,22 +25,25 @@ export default function Cover() {
           먼저 써 보세요
         </h1>
         <p>
-          가상의 1,000만 원으로 사고팔고, 왜 그랬는지 적어 두는 공책입니다. 책장을 넘기면 하루가
-          지나갑니다.
+          진짜 그래프를 보고, 가상의 돈으로 사고판 가격과 이유를 직접 적는 공책입니다. 적을수록 내가
+          언제 잘하는지 보입니다.
         </p>
         <button className="button" type="submit">
-          {isUsed ? '이어서 쓰기' : '공책 펴기'}
+          {count > 0 ? '이어서 쓰기' : '공책 펴기'}
         </button>
-        {isUsed && (
-          <p className="cover-progress">
-            {notebook.day}일째, 총자산 {formatWon(totalAssets(notebook))}
-          </p>
-        )}
+        <p className="cover-progress">
+          {count > 0 && `지금까지 ${String(count)}번 적었어요. `}
+          <Link to="/practice">지어낸 시세로 연습하기</Link>
+        </p>
       </form>
 
       <div className="cover">
         <p className="cover-title">공책 주식</p>
-        <CoverDrawing seed={notebook.seed} day={notebook.day} />
+        <svg className="cover-drawing" viewBox="0 0 320 150" aria-hidden="true">
+          <polyline points="14,96 32,84 50,92 68,70 86,78 104,104 122,128 140,112 158,118 176,88 194,94 212,62 230,70 248,40 266,24 284,44 306,36" />
+          <circle className="low" cx="122" cy="128" r="11" />
+          <circle className="high" cx="266" cy="24" r="11" />
+        </svg>
         <div className="cover-label">
           <label>
             <span>이름</span>

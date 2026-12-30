@@ -1,87 +1,171 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Change } from '../components/Change'
-import { findStock, INITIAL_CASH, priceOn, readLedger } from '../game/engine'
-import { formatNumber, formatSignedWon, formatWon } from '../game/format'
-import { resetNotebook, useNotebook } from '../game/store'
+import { formatMoney, formatNumber, formatSignedMoney, formatTime } from '../lib/format'
+import {
+  type Closing,
+  createNotebook,
+  eraseRecord,
+  lastPriceOf,
+  type Notebook,
+  readLedger,
+  sortRecords,
+  type TradeRecord,
+} from '../notebook/records'
+import { currencyOf, pathOf } from '../notebook/stocks'
+import { nameOf, updateNotebook, useNotebook } from '../notebook/store'
 import type { Route } from './+types/_paper.journal'
 
 export const meta: Route.MetaFunction = () => [{ title: '매매 일지 - 공책 주식' }]
 
+interface ResultProps {
+  notebook: Notebook
+  record: TradeRecord
+  closings: Closing[]
+}
+
+/** 그 거래가 어떻게 됐는지 한 줄로 */
+function Result({ notebook, record, closings }: ResultProps) {
+  const own = closings.filter(({ buy, sell }) => buy.id === record.id || sell.id === record.id)
+  const profit = own.reduce((sum, closing) => sum + closing.profit, 0)
+  const cost = own.reduce((sum, closing) => sum + closing.cost, 0)
+  const left = record.quantity - own.reduce((sum, closing) => sum + closing.quantity, 0)
+  const last = lastPriceOf(notebook, record.symbol)
+  const change = own.length > 0 && (
+    <Change amount={formatSignedMoney(profit, currencyOf(record.symbol))} ratio={profit / cost} />
+  )
+
+  if (record.side === 'sell') return <>이 거래로 {change}</>
+  return (
+    <>
+      {change && <>판 만큼은 {change}</>}
+      {change && left > 0 && ', '}
+      {left > 0 && (
+        <>
+          {formatNumber(left)}주는 아직 가지고 있다{' '}
+          {last && last.at > record.at && <Change ratio={last.price / record.price - 1} />}
+        </>
+      )}
+    </>
+  )
+}
+
 export default function Journal() {
-  const { seed, day, trades } = useNotebook()
-  const { realized } = readLedger(trades)
-  const dialogRef = useRef<HTMLDialogElement>(null)
+  const notebook = useNotebook()
+  const { records } = notebook
+  const { closings } = readLedger(records)
+  const [target, setTarget] = useState<TradeRecord | null>(null)
+  const eraseRef = useRef<HTMLDialogElement>(null)
+  const resetRef = useRef<HTMLDialogElement>(null)
+  const erased = target && eraseRecord(notebook, target.id)
 
   return (
     <>
       <h1>매매 일지</h1>
-      {trades.length === 0 ? (
+      {records.length === 0 ? (
         <div className="empty">
-          <p className="written">아직 아무것도 사지 않았다.</p>
+          <p className="written">아직 아무것도 적지 않았다.</p>
           <Link className="button" to="/market">
-            시세표에서 고르기
+            그래프 보러 가기
           </Link>
         </div>
       ) : (
-        <ol className="journal">
-          {trades.toReversed().map((trade) => {
-            const stock = findStock(trade.stockId)
-            if (!stock) return null
-            const isBuy = trade.side === 'buy'
-            const amount = trade.price * trade.quantity
-            const profit = realized.get(trade.id) ?? 0
-            return (
-              <li key={trade.id}>
-                <span className="journal-day">{trade.day}일째</span>
-                <div>
-                  <p className="journal-trade">
-                    <Link to={`/stocks/${stock.id}`}>{stock.name}</Link>{' '}
-                    {formatNumber(trade.quantity)}
-                    주를 {formatWon(trade.price)}에{' '}
-                    <strong className={`pen ${isBuy ? 'up' : 'down'}`}>
-                      {isBuy ? '샀다' : '팔았다'}
-                    </strong>
-                  </p>
-                  {trade.memo && <p className="journal-memo written">{trade.memo}</p>}
-                  <p className="journal-result">
-                    {isBuy ? '그 뒤로 지금까지 ' : '이 거래로 '}
-                    {isBuy ? (
-                      <Change ratio={priceOn(seed, stock, day) / trade.price - 1} />
-                    ) : (
-                      <Change amount={formatSignedWon(profit)} ratio={profit / (amount - profit)} />
-                    )}
-                  </p>
-                </div>
-              </li>
-            )
-          })}
-        </ol>
+        <>
+          <ol className="journal records">
+            {sortRecords(records)
+              .toReversed()
+              .map((record) => {
+                const isBuy = record.side === 'buy'
+                return (
+                  <li key={record.id}>
+                    <span className="journal-day">{formatTime(record.at)}</span>
+                    <div>
+                      <p className="journal-trade">
+                        <Link to={pathOf(record.symbol)}>{nameOf(notebook, record.symbol)}</Link>{' '}
+                        {formatNumber(record.quantity)}주를{' '}
+                        {formatMoney(record.price, currencyOf(record.symbol))}에{' '}
+                        <strong className={`pen ${isBuy ? 'up' : 'down'}`}>
+                          {isBuy ? '샀다' : '팔았다'}
+                        </strong>
+                      </p>
+                      {(record.reason || record.memo) && (
+                        <p className="journal-memo written">
+                          {[record.reason, record.memo].filter(Boolean).join('\n')}
+                        </p>
+                      )}
+                      <p className="journal-result">
+                        <Result notebook={notebook} record={record} closings={closings} />
+                      </p>
+                    </div>
+                    <div className="journal-tools">
+                      <Link to={`${pathOf(record.symbol)}?edit=${String(record.id)}`}>고치기</Link>
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() => {
+                          setTarget(record)
+                          eraseRef.current?.showModal()
+                        }}
+                      >
+                        지우기
+                      </button>
+                    </div>
+                  </li>
+                )
+              })}
+          </ol>
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => {
+              resetRef.current?.showModal()
+            }}
+          >
+            새 공책으로 처음부터 하기
+          </button>
+        </>
       )}
 
-      {(trades.length > 0 || day > 1) && (
-        <button
-          className="text-button"
-          type="button"
-          onClick={() => {
-            dialogRef.current?.showModal()
-          }}
-        >
-          새 공책으로 처음부터 하기
-        </button>
-      )}
-      <dialog ref={dialogRef} aria-labelledby="reset-title">
-        <h2 id="reset-title">새 공책을 펼까요?</h2>
+      <dialog ref={eraseRef} aria-labelledby="erase-title">
+        <h2 id="erase-title">{erased ? '이 기록을 지울까요?' : '이 기록은 지울 수 없어요'}</h2>
         <p>
-          지금까지 쓴 거래와 이유가 모두 지워집니다. {formatWon(INITIAL_CASH)}과 새로운 시세로
-          첫날부터 시작합니다.
+          {erased
+            ? '지운 기록은 되돌릴 수 없습니다.'
+            : '지우면 뒤에 적은 거래의 돈이나 주식이 모자라게 됩니다. 뒤의 거래부터 지워 주세요.'}
         </p>
+        <form method="dialog">
+          <button className="text-button" type="submit">
+            {erased ? '그대로 두기' : '닫기'}
+          </button>
+          {erased && (
+            <button
+              className="button danger"
+              type="submit"
+              onClick={() => {
+                updateNotebook(() => erased)
+              }}
+            >
+              지우기
+            </button>
+          )}
+        </form>
+      </dialog>
+
+      <dialog ref={resetRef} aria-labelledby="reset-title">
+        <h2 id="reset-title">새 공책을 펼까요?</h2>
+        <p>지금까지 적은 거래와 이유가 모두 지워집니다. 되돌릴 수 없습니다.</p>
         <form method="dialog">
           <button className="text-button" type="submit">
             계속 쓰기
           </button>
-          <button className="button danger" type="submit" onClick={resetNotebook}>
+          <button
+            className="button danger"
+            type="submit"
+            onClick={() => {
+              updateNotebook(({ name, added }) => ({ ...createNotebook(), name, added }))
+            }}
+          >
             지우고 새로 펴기
           </button>
         </form>
