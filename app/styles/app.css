@@ -1723,21 +1723,34 @@ body:has(.guide-shade) {
   font-size: 0.875rem;
 }
 
+/* 파란펜으로 쓰고 손으로 동그라미 친 말 */
 .sell-link {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 72px;
-  min-height: 44px;
-  border: 1.5px solid var(--blue);
-  border-radius: 4px;
+  min-width: 76px;
+  min-height: 48px;
   color: var(--blue);
-  font-weight: 600;
+  font: 700 1.5rem/1 var(--written);
   text-decoration: none;
 }
 
+.sell-link svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
 .sell-link:hover {
-  background: rgb(28 64 194 / 8%);
+  background: linear-gradient(transparent 50%, var(--marker) 50% 78%, transparent 78%) center / 60%
+    100% no-repeat;
 }
 
 .journal.records li {

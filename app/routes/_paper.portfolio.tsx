@@ -53,6 +53,9 @@ function HoldingItem({ notebook, holding, value }: ItemProps) {
       {/* 종목 쪽의 파는 쪽지로 가고, 가격 칸에 커서가 놓인다. */}
       <Link className="sell-link" to={`${pathOf(symbol)}?side=sell`} aria-label={`${name} 팔기`}>
         팔기
+        <svg viewBox="0 0 76 48" aria-hidden="true">
+          <path d="M47 5C29 1 7 8 5 23c-2 14 15 21 34 20 20-1 34-9 33-22C71 9 53 3 31 6" />
+        </svg>
       </Link>
     </li>
   )
