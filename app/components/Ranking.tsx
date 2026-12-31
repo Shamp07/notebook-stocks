@@ -1,23 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
-import { readCode } from '../notebook/code'
 import { type Rank, readRanks, TOP } from '../notebook/ranking'
-import { useAccount, useNotebook } from '../notebook/store'
+import { lastWrittenAt, useAccount, useMyId, useNotebook } from '../notebook/store'
 import { formatSignedWon } from '../lib/format'
 import { InfoTip } from './InfoTip'
 
 /** 판 거래로 가장 많이 번 사람들 */
 export function Ranking() {
   const notebook = useNotebook()
-  const { code, isImported } = useAccount()
+  const { isImported, isOwner, waiting } = useAccount()
   const [ranks, setRanks] = useState<Rank[] | null>()
-  const mine = readCode(code)?.id
+  const mine = useMyId()
 
   // 내 공책이 바뀌면 순위도 바뀌었을 수 있다.
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/ranking', { signal: controller.signal })
+    // 내가 적은 뒤에는 Vercel이 몇 초 동안 돌려 쓰는 답 대신 새것을 읽는다.
+    const written = lastWrittenAt()
+    fetch(written ? `/api/ranking?after=${String(written)}` : '/api/ranking', {
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error(String(response.status))
         setRanks(readRanks(await response.json()))
@@ -48,7 +51,14 @@ export function Ranking() {
           {ranks.map(({ id, name, profit }) => (
             <li key={id} className={id === mine ? 'mine' : ''}>
               <span className="ranking-name">
-                <strong>{name || '이름 없음'}</strong>
+                {/* 운영자는 이름을 눌러 그 사람의 거래를 확인한다. */}
+                {isOwner ? (
+                  <Link to={`/check?id=${id}`}>
+                    <strong>{name || '이름 없음'}</strong>
+                  </Link>
+                ) : (
+                  <strong>{name || '이름 없음'}</strong>
+                )}
                 <small>{id === mine ? '나' : id}</small>
               </span>
               <span className="pen up">{formatSignedWon(profit)}</span>
@@ -59,6 +69,12 @@ export function Ranking() {
       {!notebook.name && ranks?.some(({ id }) => id === mine) && (
         <p>
           순위에 올랐어요! <Link to="/settings">보여 줄 이름 쓰기</Link>
+        </p>
+      )}
+      {isOwner && (
+        <p>
+          <Link to="/check">거래와 신고 확인하기</Link>
+          {waiting > 0 && <strong className="up"> 신고 {waiting}건</strong>}
         </p>
       )}
       {isImported && <p>내 공책에는 서버에 저장하기 전 기록이 있어 순위에 들어가지 않아요.</p>}

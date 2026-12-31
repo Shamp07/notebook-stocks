@@ -2,6 +2,7 @@ import { type SyntheticEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { formatNumber, formatPercent, formatTime, formatWon } from '../lib/format'
+import { CommentLine } from '../notebook/CommentLine'
 import { type Article, COMMENT_MAX, NEWS_PROFIT, type NewsAction } from '../notebook/news'
 import { callNews, useAccount, useNotebook } from '../notebook/store'
 import { pathOf } from '../notebook/stocks'
@@ -123,22 +124,10 @@ function Story({ article, act }: { article: Article; act: Act }) {
           <ul>
             {comments.map((comment) => (
               <li key={comment.id}>
-                <p className="comment-by">
-                  <strong>{comment.name || '이름 없음'}</strong> {comment.by}
-                  {', '}
-                  {formatTime(comment.at)}
-                  {comment.canRemove && (
-                    <button
-                      className="text-button"
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void run({ type: 'remove', news: id, comment: comment.id })}
-                    >
-                      지우기
-                    </button>
-                  )}
-                </p>
-                <p className="written">{comment.text}</p>
+                <CommentLine
+                  comment={comment}
+                  onEdit={(type) => act({ type, news: id, comment: comment.id })}
+                />
               </li>
             ))}
           </ul>

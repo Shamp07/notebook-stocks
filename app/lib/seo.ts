@@ -13,6 +13,8 @@ export const publicPaths: string[] = [
   '/market',
   '/news',
   '/practice',
+  '/terms',
+  '/privacy',
   ...defaultStocks.map(({ symbol }) => pathOf(symbol)),
 ]
 

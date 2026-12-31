@@ -52,9 +52,10 @@ function PriceGuide({ isUsd }: { isUsd: boolean }) {
   }
   return (
     <>
-      그래프 <strong>오른쪽 가격 눈금에 초록이나 빨강으로 칠해진 숫자</strong>가 현재가예요. 보라색
-      ‘오버나잇’은 정규장이 아닌 밤사이 가격이라 보지 않아도 돼요. 왼쪽 위의 <strong>‘종’</strong>{' '}
-      옆에도 현재가가 나오지만, 그래프를 짚으면 그 시각의 가격으로 바뀌어요.
+      그래프 <strong>오른쪽 가격 눈금에 초록이나 빨강으로 칠해진 숫자</strong>가 현재가예요.
+      ‘프리’나 ‘오버나잇’이 붙은 주황색, 보라색 숫자는 정규장이 아닐 때의 가격이라 보지 않아도 돼요.
+      왼쪽 위의 <strong>‘종’</strong> 옆에도 현재가가 나오지만, 그래프를 짚으면 그 시각의 가격으로
+      바뀌어요.
     </>
   )
 }
@@ -181,7 +182,7 @@ export function RecordSlip({
     const reply = await send(action)
     setIsBusy(false)
     if ('problem' in reply) {
-      if (reply.problem === RATE_CHANGED) void refreshRate()
+      if (reply.problem === RATE_CHANGED) void refreshRate(true)
       setReceipt(reply.problem)
       return
     }

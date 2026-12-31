@@ -34,22 +34,28 @@ export function readRanks(value: unknown): Rank[] {
   )
 }
 
-/** 바뀐 공책으로 순위를 다시 매긴다. `isCounted`가 아니거나, 이익도 뺀 거래도 없으면 빠진다. */
-export function rerank(
-  ranks: Rank[],
-  id: string,
-  { notebook, excluded }: { notebook: Notebook; excluded: number[] },
-  isCounted: boolean,
-): Rank[] {
+interface Ranked {
+  notebook: Notebook
+  excluded: number[]
+  /** 브라우저에만 저장하던 때의 기록이 섞여 확인할 수 없는지 */
+  isImported: boolean
+  /** 글쓰기를 막은 사람은 이름도 보이지 않게 한다. */
+  isMuted: boolean
+}
+
+/** 바뀐 공책으로 순위를 다시 매긴다. 지운 공책이거나, 이익도 뺀 거래도 없으면 빠진다. */
+export function rerank(ranks: Rank[], id: string, book: Ranked | null): Rank[] {
+  const others = ranks.filter((rank) => rank.id !== id)
+  if (!book || book.isImported) return others
+  const { notebook, excluded, isMuted } = book
   const profit = countedProfit(notebook, excluded)
   const hasExcluded = excluded.length > 0
-  const others = ranks.filter((rank) => rank.id !== id)
-  if (!isCounted || (profit <= 0 && !hasExcluded)) return others
-  const sorted = [
-    ...others,
-    { id, name: notebook.name, profit, ...(hasExcluded && { hasExcluded: true as const }) },
-  ].toSorted((a, b) => b.profit - a.profit)
-  return sorted.filter((rank, index) => index < KEEP || rank.hasExcluded)
+  if (profit <= 0 && !hasExcluded) return others
+  const name = isMuted ? '' : notebook.name
+  const own: Rank = { id, name, profit, ...(hasExcluded && { hasExcluded: true }) }
+  return [...others, own]
+    .toSorted((a, b) => b.profit - a.profit)
+    .filter((rank, index) => index < KEEP || rank.hasExcluded)
 }
 
 /** 모두에게 보이는 순위 */

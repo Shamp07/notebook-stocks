@@ -103,7 +103,9 @@ export default function Cover() {
                   setTyped(event.target.value)
                 }}
               />
-              <small id="cover-name-help">순위에 보여요. 비워 두고 나중에 써도 돼요.</small>
+              <small id="cover-name-help">
+                순위와 라운지에 보여요. 비워 두고 나중에 써도 돼요.
+              </small>
             </div>
           )}
           <button className="button" type="submit" disabled={isBusy}>
@@ -111,6 +113,10 @@ export default function Cover() {
           </button>
           <p className="cover-progress" role="status">
             {problem}
+          </p>
+          <p className="cover-agree">
+            공책을 펴면 <Link to="/terms">이용 안내</Link>와{' '}
+            <Link to="/privacy">개인정보 안내</Link>에 동의하는 거예요.
           </p>
           {count > 0 && <p className="cover-progress">지금까지 {count}번 적었어요.</p>}
           <ul className="cover-links">

@@ -1,9 +1,19 @@
 import { koreanTime } from '../lib/clock'
 import { createStored } from '../lib/createStored'
 import type { Action } from './actions'
-import { type CheckBook, readCheckBooks } from './check'
+import {
+  type Doubt,
+  type Person,
+  type PersonSummary,
+  readDoubts,
+  readPerson,
+  readSummaries,
+  type Verdict,
+} from './check'
 import { formatCode, readCode } from './code'
-import { forgetGlance } from './looks'
+import { readReported, type Reported } from './comments'
+import { forgetGlance, forgetLooks } from './looks'
+import { type LoungeAction, type LoungePage, readLoungePage } from './lounge'
 import { type Article, type NewsAction, readArticles } from './news'
 import { createNotebook, isObject, type Notebook, parseNotebook } from './records'
 import { codeOf, defaultStocks, type Stock } from './stocks'
@@ -25,6 +35,8 @@ interface Account {
   excluded: number[]
   /** 순위의 거래를 확인할 수 있는 공책인지. 서버가 다시 확인한다. */
   isOwner: boolean
+  /** 운영자가 볼 신고 수 */
+  waiting: number
 }
 
 function readAccount(value: Record<string, unknown>, code: string): Account {
@@ -35,10 +47,17 @@ function readAccount(value: Record<string, unknown>, code: string): Account {
       ? value.excluded.filter((id) => typeof id === 'number')
       : [],
     isOwner: value.isOwner === true,
+    waiting: typeof value.waiting === 'number' ? value.waiting : 0,
   }
 }
 
-const noAccount: Account = { code: '', isImported: false, excluded: [], isOwner: false }
+const noAccount: Account = {
+  code: '',
+  isImported: false,
+  excluded: [],
+  isOwner: false,
+  waiting: 0,
+}
 
 const account = createStored<Account>({
   key: 'notebook-stocks-account',
@@ -108,6 +127,10 @@ async function call(method: string, code: string, body?: unknown): Promise<Reply
   return { notebook }
 }
 
+/** 마지막으로 서버에 적은 때. 순위를 새로 읽어야 하는지 안다. */
+let writtenAt = 0
+export const lastWrittenAt = (): number => writtenAt
+
 let opening: Promise<Reply> | null = null
 
 /** 이 기기에 공책이 없으면 서버에 만든다. 브라우저에만 있던 기록도 함께 옮긴다. */
@@ -138,7 +161,10 @@ export async function send(action: Action): Promise<Reply> {
   const opened = await ensure()
   if ('problem' in opened) return opened
   const reply = await call('PATCH', account.read().code, action)
-  if ('notebook' in reply && trades.includes(action.type)) forgetGlance()
+  if ('notebook' in reply) {
+    writtenAt = Date.now()
+    if (trades.includes(action.type)) forgetGlance()
+  }
   // 적혔는데 답만 못 받았을 수 있다. 두 번 적지 않도록 서버의 공책을 다시 읽는다.
   if ('problem' in reply && reply.problem === OFFLINE) {
     const latest = await refresh()
@@ -160,17 +186,41 @@ export async function switchNotebook(text: string): Promise<Reply> {
   return call('GET', formatCode(code))
 }
 
-/** 공책 말고 다른 것을 읽거나, `body`대로 바꾼다. */
+/** 공책과, 뉴스와 라운지에 남긴 것을 모두 지운다. 지우지 못했으면 까닭을 준다. */
+export async function eraseNotebook(): Promise<string> {
+  const { code } = account.read()
+  if (code) {
+    const reply = await ask('/api/notebook', { method: 'DELETE' })
+    if ('problem' in reply) return reply.problem
+  }
+  // 지우는 사이에 온 답이 지운 공책을 되살리지 않게 한다.
+  sent += 1
+  applied = sent
+  account.update(() => noAccount)
+  stored.update(() => createNotebook())
+  forgetLooks()
+  return ''
+}
+
+interface Asking {
+  method?: 'GET' | 'PATCH' | 'DELETE'
+  body?: unknown
+  /** 모두에게 같은 답을 받을지. 코드를 보내지 않아야 Vercel이 대신 답할 수 있다. */
+  isShared?: boolean
+}
+
+/** 공책 말고 다른 것을 읽거나 바꾼다. */
 async function ask(
   path: string,
-  body?: unknown,
+  { method = 'GET', body, isShared = false }: Asking = {},
 ): Promise<{ value: unknown } | { problem: string }> {
+  const { code } = account.read()
   try {
     const response = await fetch(path, {
-      method: body === undefined ? 'GET' : 'PATCH',
+      method,
       headers: {
-        Authorization: `Bearer ${account.read().code}`,
-        'Content-Type': 'application/json',
+        ...(code && !isShared && { Authorization: `Bearer ${code}` }),
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
       },
       signal: AbortSignal.timeout(15_000),
       ...(body !== undefined && { body: JSON.stringify(body) }),
@@ -184,26 +234,77 @@ async function ask(
   return { problem: OFFLINE }
 }
 
-/** 운영자가 순위의 거래를 읽거나, `change`대로 빼고 넣은 뒤 다시 읽는다. */
-export async function callCheck(change?: {
-  id: string
-  record: number
-  isExcluded: boolean
-}): Promise<{ books: CheckBook[] } | { problem: string }> {
-  const reply = await ask('/api/check', change)
-  return 'problem' in reply ? reply : { books: readCheckBooks(reply.value) }
+/** 공책이 없으면 만든 뒤 바꾼다. */
+async function askChange(
+  path: string,
+  body: unknown,
+): Promise<{ value: unknown } | { problem: string }> {
+  const opened = await ensure()
+  return 'problem' in opened ? opened : ask(path, { method: 'PATCH', body })
+}
+
+export interface CheckList {
+  people: PersonSummary[]
+  doubts: Doubt[]
+  reported: Reported[]
+  /** 글쓰기를 막은 사람 */
+  muted: { id: string; name: string }[]
+}
+
+/** 운영자가 확인할 것을 모두 읽는다. */
+export async function callCheckList(): Promise<CheckList | { problem: string }> {
+  const reply = await ask('/api/check')
+  if ('problem' in reply) return reply
+  const value = isObject(reply.value) ? reply.value : {}
+  return {
+    people: readSummaries(value.people),
+    doubts: readDoubts(value.doubts),
+    reported: readReported(value.reported),
+    muted: Array.isArray(value.muted)
+      ? value.muted.flatMap((one: unknown) =>
+          isObject(one) && typeof one.id === 'string' && typeof one.name === 'string'
+            ? [{ id: one.id, name: one.name }]
+            : [],
+        )
+      : [],
+  }
+}
+
+export type CheckAction =
+  | { type: 'judge'; id: string; records: number[]; verdict: Verdict }
+  | { type: 'mute'; id: string; isMuted: boolean }
+
+/** 운영자가 한 사람의 판 거래를 모두 읽거나, 확인한 것을 적고 다시 읽는다. */
+export async function callPerson(
+  asked: { id: string } | CheckAction,
+): Promise<{ person: Person } | { problem: string }> {
+  const reply = await ('type' in asked
+    ? ask('/api/check', { method: 'PATCH', body: asked })
+    : ask(`/api/check?id=${encodeURIComponent(asked.id)}`))
+  if ('problem' in reply) return reply
+  const person = readPerson(reply.value)
+  return person ? { person } : { problem: OFFLINE }
 }
 
 /** 뉴스를 모두 읽거나, 하트나 댓글을 바꾸고 그 뉴스 하나를 다시 받는다. */
 export async function callNews(
   action?: NewsAction,
 ): Promise<{ articles: Article[] } | { problem: string }> {
-  if (action) {
-    const opened = await ensure()
-    if ('problem' in opened) return opened
-  }
-  const reply = await ask('/api/news', action)
+  const reply = await (action ? askChange('/api/news', action) : ask('/api/news'))
   return 'problem' in reply ? reply : { articles: readArticles(reply.value) }
+}
+
+/** 라운지의 글을 읽는다. `before`를 주면 그 쪽부터 더 오래된 글 */
+export async function readLounge(before?: number): Promise<LoungePage | { problem: string }> {
+  const query = before === undefined ? '' : `?before=${String(before)}`
+  const reply = await ask(`/api/lounge${query}`, { isShared: true })
+  return 'problem' in reply ? reply : readLoungePage(reply.value)
+}
+
+/** 라운지에 쓰거나, 글을 지우거나 신고하고, 바뀐 글 하나를 받는다. */
+export async function callLounge(action: LoungeAction): Promise<LoungePage | { problem: string }> {
+  const reply = await askChange('/api/lounge', action)
+  return 'problem' in reply ? reply : readLoungePage(reply.value)
 }
 
 export function stocksOf(notebook: Notebook): Stock[] {

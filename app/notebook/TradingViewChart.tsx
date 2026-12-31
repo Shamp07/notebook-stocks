@@ -30,7 +30,7 @@ function commonSettings() {
     allow_symbol_change: false,
     save_image: false,
     calendar: false,
-    // 거래량(K, M)은 가격과 헷갈리기 쉽다. 보라색 '오버나잇'은 끄는 설정이 없다.
+    // 거래량(K, M)은 가격과 헷갈리기 쉽다. 정규장이 아닐 때의 가격('오버나잇', '프리')은 끄는 설정이 없다.
     hide_volume: true,
   }
 }
@@ -155,17 +155,19 @@ interface ChartProps {
   symbol: string
   name: string
   size: 'full' | 'mini'
+  /** 막대 하나의 길이. 분이나 `D` */
+  interval?: string
 }
 
 /** 한 종목의 가격 그래프 */
-export function TradingViewChart({ symbol, name, size }: ChartProps) {
+export function TradingViewChart({ symbol, name, size, interval = '15' }: ChartProps) {
   const settings =
     size === 'mini'
       ? miniSettings(symbol)
-      : { ...commonSettings(), symbol, interval: '15', style: '1', withdateranges: true }
+      : { ...commonSettings(), symbol, interval, style: '1', withdateranges: true }
   return (
     <Widget
-      key={symbol}
+      key={`${symbol} ${interval}`}
       size={size}
       settings={JSON.stringify(settings)}
       source={symbol}

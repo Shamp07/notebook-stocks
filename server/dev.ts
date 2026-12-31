@@ -6,6 +6,7 @@ import { text } from 'node:stream/consumers'
 import type { Connect, Plugin } from 'vite'
 
 import { createApi, guard } from './api.ts'
+import { fail } from './book.ts'
 import { dynamoStore } from './dynamo.ts'
 import { fetchRate } from './rate.ts'
 import { memoryStore } from './store.ts'
@@ -23,16 +24,13 @@ async function toRequest(request: IncomingMessage): Promise<Request> {
 function serve(middlewares: Connect.Server): void {
   const store = process.env.DYNAMODB_TABLE_NAME ? dynamoStore() : memoryStore()
   const api = createApi({ store, fetchRate, now: Date.now, ownerId: process.env.OWNER_NOTEBOOK })
+  const handlers = new Map(Object.entries(api).map(([name, handler]) => [`/api/${name}`, handler]))
 
   const answer = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const incoming = await toRequest(request)
     const { pathname } = new URL(incoming.url)
-    const result = await guard(() => {
-      if (pathname === '/api/ranking') return api.ranking()
-      if (pathname === '/api/rate') return api.rate()
-      if (pathname === '/api/news') return api.news(incoming)
-      return pathname === '/api/check' ? api.check(incoming) : api.notebook(incoming)
-    })
+    const handler = handlers.get(pathname) ?? (() => Promise.resolve(fail(404, '없는 주소예요.')))
+    const result = await guard(() => handler(incoming))
     response.writeHead(result.status, { 'Content-Type': 'application/json' })
     response.end(await result.text())
   }

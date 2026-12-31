@@ -41,11 +41,13 @@ function readSaved(): Rate | null {
   }
 }
 
-async function request(): Promise<void> {
+/** `isFresh`면 Vercel이 몇 초 동안 돌려 쓰는 답 대신 서버에 새로 묻는다. */
+async function request(isFresh: boolean): Promise<void> {
   let next = current ?? null
   let wait = RETRY_MS
   try {
-    const response = await fetch('/api/rate', { signal: AbortSignal.timeout(8000) })
+    const path = isFresh ? `/api/rate?after=${String(Date.now())}` : '/api/rate'
+    const response = await fetch(path, { signal: AbortSignal.timeout(8000) })
     const value: unknown = response.ok ? await response.json() : null
     const rate = toRate(value)
     if (rate) {
@@ -67,8 +69,8 @@ async function request(): Promise<void> {
 }
 
 /** 서버의 환율을 다시 읽는다. */
-export function refreshRate(): Promise<void> {
-  loading ??= request().finally(() => {
+export function refreshRate(isFresh = false): Promise<void> {
+  loading ??= request(isFresh).finally(() => {
     loading = null
   })
   return loading

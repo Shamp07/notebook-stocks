@@ -129,7 +129,7 @@ function LiveProfit({ notebook, drawn, isCut }: LiveProps) {
       {isDrawing && (
         <ProfitChart holdings={drawn} rate={rate} label="지금 수익률 그래프">
           파란 숫자가 {drawn.length > 1 ? '모두 합친 ' : ''}수익률(%)이에요. 산 가격이 0이에요.
-          보라색 ‘오버나잇’은 밤사이 값이라 보지 않아도 돼요.
+          주황색이나 보라색은 정규장이 아닐 때의 값이라 보지 않아도 돼요.
         </ProfitChart>
       )}
     </section>

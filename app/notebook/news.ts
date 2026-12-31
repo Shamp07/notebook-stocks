@@ -1,4 +1,5 @@
 /** 한 번 팔아 크게 번 거래로 만드는 뉴스. 하트와 댓글을 달 수 있다. */
+import { type Comment, type CommentEdit, readComments } from './comments.ts'
 import { isObject, type Notebook, readLedger } from './records.ts'
 import { codeOf, defaultStocks, isSymbol } from './stocks.ts'
 
@@ -23,39 +24,32 @@ export interface Story {
   /** 산 돈과 번 돈. 원 */
   cost: number
   profit: number
-}
-
-export interface Comment {
-  id: string
-  /** 쓴 사람의 공책 번호 */
-  by: string
-  name: string
-  at: string
-  text: string
+  /** 운영자가 뺀 거래가 끼어 보여 주지 않는 뉴스. 다시 넣으면 댓글까지 돌아온다. */
+  isHeld?: true
 }
 
 /** 화면에 보내는 뉴스 */
 export interface Article extends Story {
   hearts: number
   isHearted: boolean
-  comments: (Comment & { canRemove: boolean })[]
+  comments: Comment[]
 }
 
 export type NewsAction =
   | { type: 'heart'; news: string; isOn: boolean }
   | { type: 'comment'; news: string; text: string }
-  | { type: 'remove'; news: string; comment: string }
+  | { type: CommentEdit; news: string; comment: string }
 
-/** 한 공책에서 뉴스가 될 거래. 운영자가 뺀 거래가 끼면 싣지 않는다. */
+/** 한 공책에서 뉴스가 될 거래. 운영자가 뺀 거래가 끼면 싣지 않고 잡아 둔다. */
 export function storiesOf(owner: string, notebook: Notebook, excluded: number[]): Story[] {
   const { closings } = readLedger(notebook)
   const stocks = [...notebook.added, ...defaultStocks]
   return notebook.records.flatMap(({ id, side, symbol, at }) => {
     if (side !== 'sell') return []
     const own = closings.filter(({ sell }) => sell.id === id)
-    if (own.some(({ buy, sell }) => excluded.includes(buy.id) || excluded.includes(sell.id))) {
-      return []
-    }
+    const isHeld = own.some(
+      ({ buy, sell }) => excluded.includes(buy.id) || excluded.includes(sell.id),
+    )
     const profit = own.reduce((sum, closing) => sum + closing.profit, 0)
     if (profit < NEWS_PROFIT) return []
     return [
@@ -68,6 +62,7 @@ export function storiesOf(owner: string, notebook: Notebook, excluded: number[])
         at,
         cost: own.reduce((sum, closing) => sum + closing.cost, 0),
         profit,
+        ...(isHeld && { isHeld }),
       },
     ]
   })
@@ -78,13 +73,6 @@ export function replaceStories(stories: Story[], owner: string, own: Story[]): S
   return [...stories.filter((story) => story.owner !== owner), ...own]
     .toSorted((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? 1 : -1))
     .slice(0, NEWS_KEPT)
-}
-
-export function tidyComment(text: string): string {
-  return text
-    .trim()
-    .replace(/\n{3,}/g, '\n\n')
-    .slice(0, COMMENT_MAX)
 }
 
 function isStory(value: unknown): value is Story & Record<string, unknown> {
@@ -106,21 +94,6 @@ export function readStories(value: unknown): Story[] {
   return Array.isArray(value) ? value.filter(isStory) : []
 }
 
-function isComment(value: unknown): value is Comment & Record<string, unknown> {
-  return (
-    isObject(value) &&
-    typeof value.id === 'string' &&
-    typeof value.by === 'string' &&
-    typeof value.name === 'string' &&
-    typeof value.at === 'string' &&
-    typeof value.text === 'string'
-  )
-}
-
-export function readComments(value: unknown): Comment[] {
-  return Array.isArray(value) ? value.filter(isComment) : []
-}
-
 /** 서버가 보낸 것에서 모양이 맞는 것만 읽는다. */
 export function readArticles(value: unknown): Article[] {
   if (!Array.isArray(value)) return []
@@ -128,10 +101,6 @@ export function readArticles(value: unknown): Article[] {
     ...story,
     hearts: typeof story.hearts === 'number' ? story.hearts : 0,
     isHearted: story.isHearted === true,
-    comments: Array.isArray(story.comments)
-      ? story.comments
-          .filter(isComment)
-          .map((comment) => ({ ...comment, canRemove: comment.canRemove === true }))
-      : [],
+    comments: readComments(story.comments),
   }))
 }

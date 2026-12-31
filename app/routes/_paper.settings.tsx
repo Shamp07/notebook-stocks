@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { formatCode, formatKey, readCode } from '../notebook/code'
 import { startGuide } from '../notebook/guide'
 import { NAME_MAX } from '../notebook/records'
-import { send, switchNotebook, useAccount, useNotebook } from '../notebook/store'
+import { eraseNotebook, send, switchNotebook, useAccount, useNotebook } from '../notebook/store'
 import { hiddenMeta } from '../lib/seo'
 import type { Route } from './+types/_paper.settings'
 
@@ -32,7 +32,10 @@ function NameForm({ name }: { name: string }) {
       <h2>
         <label htmlFor="name">이름</label>
       </h2>
-      <p>순위에 보이는 이름이에요. 다른 사람과 같아도 돼요.</p>
+      <p>
+        순위, 뉴스, 라운지에 보이는 이름이에요. 다른 사람과 같아도 돼요. 실명이나 연락처는 쓰지
+        마세요.
+      </p>
       <div className="setting-line">
         <input
           id="name"
@@ -183,8 +186,8 @@ function Reset({ count }: { count: number }) {
     <section>
       <h2>처음으로 되돌리기</h2>
       <p>
-        적은 거래를 모두 지우고 1,000만 원으로 다시 시작해요. 이름, 코드, 추가한 종목은 그대로 남고
-        순위에서는 빠져요.
+        적은 거래를 모두 지우고 1,000만 원으로 다시 시작해요. 이름, 코드, 추가한 종목, 남긴 글은
+        그대로 두고 순위에서는 빠져요.
       </p>
       <div className="setting-actions">
         <button
@@ -214,9 +217,64 @@ function Reset({ count }: { count: number }) {
   )
 }
 
+function Erase() {
+  const ref = useRef<HTMLDialogElement>(null)
+  const navigate = useNavigate()
+  const [message, setMessage] = useState('')
+  const [isBusy, setIsBusy] = useState(false)
+
+  const erase = async () => {
+    setIsBusy(true)
+    const problem = await eraseNotebook()
+    setIsBusy(false)
+    ref.current?.close()
+    if (problem) setMessage(problem)
+    else void navigate('/')
+  }
+
+  return (
+    <section>
+      <h2>공책 지우기</h2>
+      <p>
+        거래와 이름, 뉴스에 단 댓글과 하트, 라운지에 쓴 글까지 서버에 있는 것을 모두 지워요. 이
+        코드로는 다시 열 수 없어요.
+      </p>
+      <div className="setting-actions">
+        <button
+          className="button danger"
+          type="button"
+          onClick={() => {
+            ref.current?.showModal()
+          }}
+        >
+          공책 지우기
+        </button>
+      </div>
+      <p role="status">{message}</p>
+      <dialog ref={ref} aria-labelledby="notebook-erase-title">
+        <h2 id="notebook-erase-title">공책을 아주 지울까요?</h2>
+        <p>남긴 것이 모두 사라지고, 되돌릴 수 없습니다.</p>
+        <form method="dialog">
+          <button className="text-button" type="submit">
+            그만두기
+          </button>
+          <button
+            className="button danger"
+            type="button"
+            disabled={isBusy}
+            onClick={() => void erase()}
+          >
+            아주 지우기
+          </button>
+        </form>
+      </dialog>
+    </section>
+  )
+}
+
 export default function Settings() {
   const { name, records } = useNotebook()
-  const { code, isOwner } = useAccount()
+  const { code, isOwner, waiting } = useAccount()
   const navigate = useNavigate()
 
   return (
@@ -227,11 +285,14 @@ export default function Settings() {
       <SwitchForm hasNotebook={code !== '' || records.length > 0} />
       {isOwner && (
         <section>
-          <h2>순위 확인</h2>
-          <p>순위에 오른 거래를 그래프와 견주어 보고, 가격이 맞지 않으면 순위에서 빼요.</p>
+          <h2>순위와 신고 확인</h2>
+          <p>
+            순위에 오른 거래를 그래프와 견주어 보고, 신고된 글을 지우거나 되돌려요.
+            {waiting > 0 && <strong className="up"> 신고 {waiting}건이 기다려요.</strong>}
+          </p>
           <div className="setting-actions">
             <Link className="button" to="/check">
-              거래 확인하기
+              확인하러 가기
             </Link>
           </div>
         </section>
@@ -253,6 +314,7 @@ export default function Settings() {
         </div>
       </section>
       <Reset count={records.length} />
+      {!isOwner && (code !== '' || records.length > 0) && <Erase />}
     </div>
   )
 }

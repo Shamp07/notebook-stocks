@@ -2,9 +2,11 @@ import { createApi, guard } from './api.ts'
 import { dynamoStore } from './dynamo.ts'
 import { fetchRate } from './rate.ts'
 
-let api: ReturnType<typeof createApi> | null = null
+type Api = ReturnType<typeof createApi>
 
-function connect() {
+let api: Api | null = null
+
+function connect(): Api {
   api ??= createApi({
     store: dynamoStore(),
     fetchRate,
@@ -14,13 +16,14 @@ function connect() {
   return api
 }
 
-export const notebook = (request: Request): Promise<Response> =>
-  guard(() => connect().notebook(request))
+const serve =
+  (name: keyof Api) =>
+  (request: Request): Promise<Response> =>
+    guard(() => connect()[name](request))
 
-export const check = (request: Request): Promise<Response> => guard(() => connect().check(request))
-
-export const news = (request: Request): Promise<Response> => guard(() => connect().news(request))
-
-export const rate = (): Promise<Response> => guard(() => connect().rate())
-
-export const ranking = (): Promise<Response> => guard(() => connect().ranking())
+export const notebook = serve('notebook')
+export const check = serve('check')
+export const news = serve('news')
+export const lounge = serve('lounge')
+export const rate = serve('rate')
+export const ranking = serve('ranking')

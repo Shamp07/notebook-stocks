@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 
 import { InfoTip } from '../components/InfoTip'
 import { RateNote } from '../components/RateNote'
@@ -12,6 +12,7 @@ import { refresh, useNotebook } from '../notebook/store'
 
 const tabs = [
   { to: '/news', label: '뉴스' },
+  { to: '/lounge', label: '라운지' },
   { to: '/market', label: '종목' },
   { to: '/portfolio', label: '내 주식' },
   { to: '/journal', label: '매매 일지' },
@@ -89,6 +90,10 @@ export default function Paper() {
         <main>
           <Outlet />
         </main>
+        <footer>
+          <Link to="/terms">이용 안내</Link>
+          <Link to="/privacy">개인정보 안내</Link>
+        </footer>
       </div>
       <Ranking />
       <GuideNote />

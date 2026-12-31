@@ -58,3 +58,12 @@ export function formatTime(at: string): string {
   const prefix = Number(year) === new Date().getFullYear() ? '' : `${year ?? ''}년 `
   return `${prefix}${String(Number(month))}월 ${String(Number(day))}일 ${time}`
 }
+
+/** 하루가 지나지 않은 글은 `5분 전`처럼, 지난 글은 날짜와 시각으로 */
+export function formatAgo(at: string, now: string): string {
+  const minutes = Math.floor((Date.parse(`${now}Z`) - Date.parse(`${at}Z`)) / 60_000)
+  if (minutes < 1) return '방금'
+  if (minutes < 60) return `${String(minutes)}분 전`
+  if (minutes < 24 * 60) return `${String(Math.floor(minutes / 60))}시간 전`
+  return formatTime(at.slice(0, 16))
+}
