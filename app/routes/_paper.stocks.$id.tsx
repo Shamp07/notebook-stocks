@@ -78,7 +78,9 @@ function Stock({ symbol }: { symbol: string }) {
       </h1>
 
       <div className="stock-body with-slip">
-        <StockChart symbol={symbol} name={name} />
+        <div data-guide-target="chart">
+          <StockChart symbol={symbol} name={name} />
+        </div>
         <RecordSlip
           key={`${symbol} ${side} ${String(editing?.id)}`}
           notebook={notebook}
@@ -116,7 +118,7 @@ function Stock({ symbol }: { symbol: string }) {
           )}
 
           {own.length > 0 && (
-            <section>
+            <section data-guide-target="written">
               <h2>여기에 적은 거래</h2>
               <ul className="own-records">
                 {own.toReversed().map((record) => (

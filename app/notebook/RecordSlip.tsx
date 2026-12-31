@@ -1,4 +1,4 @@
-import { type SyntheticEvent, useState } from 'react'
+import { type SyntheticEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { InfoTip } from '../components/InfoTip'
@@ -12,6 +12,7 @@ import {
 } from '../lib/format'
 import type { Action } from './actions'
 import { formatRate, useRate } from './exchange'
+import { reportMissing, type SlipStep } from './guide'
 import {
   availableCash,
   availableShares,
@@ -146,6 +147,14 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   else if (side === 'sell' && quantity > shares)
     problem = `가진 ${formatShares(shares)}주, ${formatWon(perShare * shares)}어치까지 팔 수 있어요.`
 
+  let missing: SlipStep = 'write'
+  if (priceValue === 0 || rate === 0) missing = 'price'
+  else if (problem) missing = 'amount'
+  else if (!reason && !memo.trim()) missing = 'reason'
+  useEffect(() => {
+    reportMissing(missing)
+  }, [missing])
+
   const verb = side === 'buy' ? '샀다' : '팔았다'
 
   const save = async () => {
@@ -231,7 +240,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
             ))}
           </fieldset>
 
-          <div className="field">
+          <div className="field" data-guide-target="price">
             <div className="tip-row">
               <label htmlFor="price">1주에 얼마 ({isUsd ? '달러' : '원'})</label>
               <InfoTip label="현재가를 어디서 보는지">
@@ -264,7 +273,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
             )}
           </div>
 
-          <div className="field">
+          <div className="field" data-guide-target="amount">
             <label htmlFor="amount">얼마어치 (원)</label>
             <input
               id="amount"
@@ -350,7 +359,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
         </>
       )}
 
-      <fieldset className="field">
+      <fieldset className="field" data-guide-target="reason">
         <legend>왜 {side === 'buy' ? '샀나요' : '팔았나요'}?</legend>
         <div className="choices reasons">
           {reasons[editing && isMemoOnly ? editing.side : side].map((label) => (
@@ -391,7 +400,12 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
           </p>
         </>
       )}
-      <button className="button" type="submit" disabled={isBusy || (!isMemoOnly && problem !== '')}>
+      <button
+        className="button"
+        data-guide-target="write"
+        type="submit"
+        disabled={isBusy || (!isMemoOnly && problem !== '')}
+      >
         {isBusy ? '적고 있어요' : editing ? '고쳐 적기' : `${verb}고 적기`}
       </button>
       <p className="slip-message" role="status">

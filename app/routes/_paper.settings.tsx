@@ -1,7 +1,8 @@
 import { type SyntheticEvent, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import { formatCode, formatKey, readCode } from '../notebook/code'
+import { startGuide } from '../notebook/guide'
 import { NAME_MAX } from '../notebook/records'
 import { send, switchNotebook, useAccount, useNotebook } from '../notebook/store'
 import { hiddenMeta } from '../lib/seo'
@@ -78,7 +79,7 @@ function MyCode({ text }: { text: string }) {
   }
 
   return (
-    <section>
+    <section data-guide-target="code">
       <h2>내 코드</h2>
       <p>
         다른 기기에서 이 공책을 열 때 써요. 열쇠를 아는 사람은 누구나 이 공책에 적을 수 있고,
@@ -216,6 +217,7 @@ function Reset({ count }: { count: number }) {
 export default function Settings() {
   const { name, records } = useNotebook()
   const { code, isOwner } = useAccount()
+  const navigate = useNavigate()
 
   return (
     <div className="settings">
@@ -234,6 +236,22 @@ export default function Settings() {
           </div>
         </section>
       )}
+      <section>
+        <h2>쓰는 법 다시 보기</h2>
+        <p>종목을 고르는 것부터 거래를 적고 파는 것까지 차례대로 알려 줘요.</p>
+        <div className="setting-actions">
+          <button
+            className="button"
+            type="button"
+            onClick={() => {
+              startGuide(records.length)
+              void navigate('/market')
+            }}
+          >
+            따라 해 보기
+          </button>
+        </div>
+      </section>
       <Reset count={records.length} />
     </div>
   )
