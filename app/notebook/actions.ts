@@ -11,6 +11,7 @@ import {
   LOCK_MINUTES,
   NAME_MAX,
   type Notebook,
+  readLedger,
   toMoney,
 } from './records.ts'
 import { currencyOf, isSymbol, type Stock } from './stocks.ts'
@@ -20,6 +21,7 @@ export type Action =
   | { type: 'change'; id: number; draft: Omit<Draft, 'at' | 'symbol' | 'rate'> }
   | { type: 'memo'; id: number; reason: string; memo: string }
   | { type: 'erase'; id: number }
+  | { type: 'price'; symbol: string; price: number }
   | { type: 'add'; stock: Stock }
   | { type: 'rename'; name: string }
   | { type: 'reset' }
@@ -104,6 +106,17 @@ export function applyAction(notebook: Notebook, action: unknown, { now, rate }: 
       ? changeRecord(notebook, old.id, trade, now)
       : eraseRecord(notebook, old.id, now)
     return next ? { notebook: next } : mismatch
+  }
+
+  if (action.type === 'price') {
+    const { symbol, price } = action
+    if (typeof symbol !== 'string' || typeof price !== 'number') return wrong
+    if (!Number.isFinite(price) || toMoney(price) <= 0) return wrong
+    if (!readLedger(notebook).holdings.some((holding) => holding.symbol === symbol)) {
+      return { problem: '지금 가지고 있는 주식이 아니에요.' }
+    }
+    const prices = { ...notebook.prices, [symbol]: { price: toMoney(price), at: now } }
+    return { notebook: { ...notebook, prices } }
   }
 
   if (action.type === 'add') {

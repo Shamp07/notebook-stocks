@@ -1,45 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
+import { profitFormula } from './profit'
+import type { Holding } from './records'
 import { codeOf } from './stocks'
 
 const HOST = 'https://s3.tradingview.com/external-embedding'
 
-interface Props {
-  symbol: string
-  name: string
-  /** full은 종목 쪽의 큰 그래프, mini는 목록의 작은 그래프 */
-  size: 'full' | 'mini'
-}
+/** full은 종목 쪽의 큰 그래프, mini는 목록의 작은 그래프, profit은 내 주식의 수익률 그래프 */
+type Size = 'full' | 'mini' | 'profit'
 
-function settingsOf(symbol: string, size: Props['size']) {
-  if (size === 'mini') {
-    return {
-      symbol,
-      width: '100%',
-      height: '100%',
-      autosize: true,
-      locale: 'kr',
-      dateRange: '3M',
-      colorTheme: 'light',
-      isTransparent: true,
-      noTimeScale: true,
-      trendLineColor: '#24262b',
-      underLineColor: 'rgba(36, 38, 43, 0.08)',
-      underLineBottomColor: 'rgba(36, 38, 43, 0)',
-    }
-  }
+/** 누를 수 있는 큰 그래프들이 함께 쓰는 설정 */
+function commonSettings() {
   return {
-    symbol,
     autosize: true,
-    interval: '15',
     // 그래프의 시각과 쪽지에 적는 시각을 맞춘다.
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     locale: 'kr',
     theme: 'light',
-    style: '1',
     backgroundColor: '#fbfbfa',
     gridColor: 'rgba(120, 165, 156, 0.28)',
-    withdateranges: true,
     hide_side_toolbar: true,
     allow_symbol_change: false,
     save_image: false,
@@ -47,23 +26,56 @@ function settingsOf(symbol: string, size: Props['size']) {
   }
 }
 
-/** `AAPL stock chart by TradingView`. 색과 크기는 위젯 스크립트가 정한다. */
-function createCopyright(symbol: string): HTMLDivElement {
+function miniSettings(symbol: string) {
+  return {
+    symbol,
+    width: '100%',
+    height: '100%',
+    autosize: true,
+    locale: 'kr',
+    dateRange: '3M',
+    colorTheme: 'light',
+    isTransparent: true,
+    noTimeScale: true,
+    trendLineColor: '#24262b',
+    underLineColor: 'rgba(36, 38, 43, 0.08)',
+    underLineBottomColor: 'rgba(36, 38, 43, 0)',
+  }
+}
+
+/**
+ * TradingView가 주는 출처 표시. 색과 크기는 위젯 스크립트가 정한다.
+ * 한 종목이면 `AAPL stock chart by TradingView`, 여럿을 합친 그래프면 `Track all markets on TradingView`
+ */
+function createCopyright(symbol: string | null): HTMLDivElement {
   const copyright = document.createElement('div')
   copyright.className = 'tradingview-widget-copyright'
   const link = document.createElement('a')
-  link.href = `https://www.tradingview.com/symbols/${symbol.replace(':', '-')}/`
+  link.href = `https://www.tradingview.com/${symbol ? `symbols/${symbol.replace(':', '-')}/` : ''}`
   link.rel = 'noopener nofollow'
   link.target = '_blank'
   const label = document.createElement('span')
   label.className = 'blue-text'
-  label.textContent = `${codeOf(symbol)} stock chart`
-  const trademark = document.createElement('span')
-  trademark.className = 'trademark'
-  trademark.textContent = ' by TradingView'
+  label.textContent = symbol ? `${codeOf(symbol)} stock chart` : 'Track all markets on TradingView'
   link.append(label)
-  copyright.append(link, trademark)
+  copyright.append(link)
+  if (symbol) {
+    const trademark = document.createElement('span')
+    trademark.className = 'trademark'
+    trademark.textContent = ' by TradingView'
+    copyright.append(trademark)
+  }
   return copyright
+}
+
+interface WidgetProps {
+  size: Size
+  /** 위젯에 보낼 설정을 적은 JSON. 바꾸려면 key도 함께 바꾼다. */
+  settings: string
+  /** 출처에 적을 종목. 여러 종목을 합친 그래프면 null */
+  source: string | null
+  label: string
+  children?: ReactNode
 }
 
 /**
@@ -71,7 +83,7 @@ function createCopyright(symbol: string): HTMLDivElement {
  * 화면에 들어올 때 불러온다. 작은 그래프는 누르지 못하게 하고, 감싼 카드가 대신 눌린다.
  * 출처 표시는 TradingView가 주는 코드 그대로 두어야 한다. 문구, 링크, 클래스를 바꾸지 않는다.
  */
-export function TradingViewChart({ symbol, name, size }: Props) {
+function Widget({ size, settings, source, label, children }: WidgetProps) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [isBroken, setIsBroken] = useState(false)
 
@@ -81,15 +93,15 @@ export function TradingViewChart({ symbol, name, size }: Props) {
 
     const load = () => {
       const script = document.createElement('script')
-      script.src = `${HOST}/embed-widget-${size === 'full' ? 'advanced-chart' : 'mini-symbol-overview'}.js`
+      script.src = `${HOST}/embed-widget-${size === 'mini' ? 'mini-symbol-overview' : 'advanced-chart'}.js`
       script.async = true
-      script.textContent = JSON.stringify(settingsOf(symbol, size))
+      script.textContent = settings
       script.addEventListener('error', () => {
         setIsBroken(true)
       })
       const widget = document.createElement('div')
       widget.className = 'tradingview-widget-container__widget'
-      frame.replaceChildren(widget, createCopyright(symbol), script)
+      frame.replaceChildren(widget, createCopyright(source), script)
     }
 
     // 위젯이 iframe을 넣으면 작은 그래프는 키보드로도 들어가지 않게 한다. 출처 링크는 그대로 눌린다.
@@ -113,16 +125,81 @@ export function TradingViewChart({ symbol, name, size }: Props) {
       inserted.disconnect()
       frame.replaceChildren()
     }
-  }, [symbol, size])
+  }, [size, settings, source])
 
   return (
-    <figure className={`tv-chart ${size}`} aria-label={`${name} 그래프`}>
+    <figure className={`tv-chart ${size}`} aria-label={label}>
       {/* 위젯이 자기 상자의 높이를 바꾸므로 바깥 상자로 크기를 정한다. */}
       <div className="tv-frame" hidden={isBroken}>
         <div ref={frameRef} className="tradingview-widget-container" />
       </div>
       {isBroken && <p className="tv-broken">그래프를 불러오지 못했어요.</p>}
-      {size === 'full' && <figcaption>초록은 오름, 빨강은 내림입니다.</figcaption>}
+      {children && <figcaption>{children}</figcaption>}
     </figure>
+  )
+}
+
+interface ChartProps {
+  symbol: string
+  name: string
+  size: 'full' | 'mini'
+}
+
+/** 한 종목의 가격 그래프 */
+export function TradingViewChart({ symbol, name, size }: ChartProps) {
+  const settings =
+    size === 'mini'
+      ? miniSettings(symbol)
+      : { ...commonSettings(), symbol, interval: '15', style: '1', withdateranges: true }
+  return (
+    <Widget
+      key={symbol}
+      size={size}
+      settings={JSON.stringify(settings)}
+      source={symbol}
+      label={`${name} 그래프`}
+    >
+      {size === 'full' && '초록은 오름, 빨강은 내림입니다.'}
+    </Widget>
+  )
+}
+
+interface ProfitProps {
+  /** 미국 주식만. 여럿이면 하나로 합쳐 그린다. */
+  holdings: Holding[]
+  /** 1달러에 몇 원인지 */
+  rate: number
+  label: string
+  /** 아래 칸에 가격도 그릴지. 한 종목일 때만 쓴다. */
+  hasPrice?: boolean
+  children: ReactNode
+}
+
+/**
+ * 산 가격을 0으로 놓은 수익률(%) 그래프. 적지 않아도 지금 얼마나 올랐는지 보인다.
+ * 위젯은 종목 대신 계산식도 받는다. 계산식은 하루 단위로만 그려진다.
+ */
+export function ProfitChart({ holdings, rate, label, hasPrice = false, children }: ProfitProps) {
+  const only = holdings.length === 1 ? holdings[0] : undefined
+  const settings = JSON.stringify({
+    ...commonSettings(),
+    symbol: profitFormula(holdings, rate),
+    interval: 'D',
+    style: '3',
+    hide_top_toolbar: true,
+    hide_legend: true,
+    hide_volume: true,
+    ...(hasPrice && only && { compareSymbols: [{ symbol: only.symbol, position: 'NewPane' }] }),
+  })
+  return (
+    <Widget
+      key={settings}
+      size="profit"
+      settings={settings}
+      source={only?.symbol ?? null}
+      label={label}
+    >
+      {children}
+    </Widget>
   )
 }

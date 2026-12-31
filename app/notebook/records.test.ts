@@ -103,7 +103,10 @@ void test('먼저 산 것부터 판 것으로 보고 손익을 나눈다', () =>
       [5, -25_000],
     ],
   )
-  assert.deepEqual(holdings, [{ symbol: samsung, quantity: 5, cost: 400_000, rate: 1 }])
+  // 먼저 산 7만 원짜리는 모두 팔려 8만 원짜리만 남았다.
+  assert.deepEqual(holdings, [
+    { symbol: samsung, quantity: 5, cost: 400_000, rate: 1, average: 80_000 },
+  ])
 
   const { total, byReason, averageDays } = review(closings)
   assert.equal(total.count, 2)

@@ -2,14 +2,8 @@ import { type SyntheticEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { InfoTip } from '../components/InfoTip'
-import {
-  formatMoney,
-  formatNumber,
-  formatShares,
-  formatSignedWon,
-  formatTime,
-  formatWon,
-} from '../lib/format'
+import { formatMoney, formatShares, formatSignedWon, formatTime, formatWon } from '../lib/format'
+import { decimalOf, digitsOf, withCommas } from '../lib/input'
 import { type Action, RATE_CHANGED } from './actions'
 import { formatRate, refreshRate, useRate } from './exchange'
 import { reportMissing, type SlipStep } from './guide'
@@ -30,6 +24,7 @@ import {
   wonOf,
 } from './records'
 import { NEWS_PROFIT } from './news'
+import { readBrought } from './profit'
 import { currencyOf } from './stocks'
 import { TradeText } from './TradeText'
 import { nowText, send, useAccount } from './store'
@@ -44,20 +39,6 @@ const amounts = [
 interface Size {
   unit: 'won' | 'shares'
   text: string
-}
-
-function digitsOf(text: string): string {
-  return text.replace(/\D/g, '').replace(/^0+/, '').slice(0, 10)
-}
-
-function decimalOf(text: string, places: number): string {
-  const [whole = '', ...rest] = text.replace(/[^\d.]/g, '').split('.')
-  const head = whole.slice(0, 7)
-  return rest.length > 0 ? `${head}.${rest.join('').slice(0, places)}` : head
-}
-
-function withCommas(digits: string): string {
-  return digits && formatNumber(Number(digits))
 }
 
 /** 가격을 그래프의 어디에서 읽는지 */
@@ -81,12 +62,21 @@ interface Props {
   symbol: string
   /** 처음에 고를 쪽 */
   initialSide: Side
+  /** 내 주식에서 확인하고 가져온 가격. 주소에 딸려 와 무엇이든 들어 있을 수 있다. */
+  brought?: unknown
   /** 고칠 기록. 없으면 새로 적는다. */
   editing?: TradeRecord | undefined
   onEdited: () => void
 }
 
-export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }: Props) {
+export function RecordSlip({
+  notebook,
+  symbol,
+  initialSide,
+  brought: carried,
+  editing,
+  onEdited,
+}: Props) {
   const currency = currencyOf(symbol)
   const isUsd = currency === 'USD'
   const { isImported } = useAccount()
@@ -94,7 +84,9 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   const others = notebook.records.filter((record) => record.id !== editing?.id)
 
   const [side, setSide] = useState<Side>(editing?.side ?? initialSide)
-  const [price, setPrice] = useState(editing ? String(editing.price) : '')
+  // 시간이 지나 가져온 가격이 사라져도, 이미 옮겨 적은 것은 그대로 둔다.
+  const [brought] = useState(() => readBrought(carried, Date.now()))
+  const [price, setPrice] = useState(String(editing?.price ?? brought ?? ''))
   /** null이면 사기는 비어 있고, 팔기는 전부 */
   const [size, setSize] = useState<Size | null>(
     editing ? { unit: 'shares', text: String(editing.quantity) } : null,
@@ -105,15 +97,21 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   const [hasWritten, setHasWritten] = useState(false)
   const [isNews, setIsNews] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
   const priceRef = useRef<HTMLInputElement>(null)
 
   // 내 주식에서 '팔기'를 눌러 왔으면 바로 가격을 적게 한다.
   const isSelling = initialSide === 'sell' && !editing
   useEffect(() => {
     if (!isSelling) return
+    if (brought) {
+      // 가격은 이미 적혀 있으니 쪽지 전체를 보여 준다.
+      formRef.current?.scrollIntoView({ block: 'start' })
+      return
+    }
     priceRef.current?.focus({ preventScroll: true })
     priceRef.current?.scrollIntoView({ block: 'center' })
-  }, [isSelling])
+  }, [isSelling, brought])
 
   // 나중에 산 가격을 확인할 수 있도록 언제나 적는 순간의 시각으로 남긴다. 고칠 때도 바꾸지 못한다.
   const at = editing?.at ?? nowText()
@@ -211,6 +209,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
 
   return (
     <form
+      ref={formRef}
       className={`slip ${side}`}
       onSubmit={handleSubmit}
       onChange={() => {
@@ -273,6 +272,11 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
                 setPrice(isUsd ? decimalOf(text, 2) : digitsOf(text))
               }}
             />
+            {brought !== null && price === String(brought) && (
+              <p className="converted">
+                방금 확인한 가격을 옮겨 적었어요. 그새 바뀌었으면 고쳐 주세요.
+              </p>
+            )}
             <p id="price-help" className="converted">
               적은 가격이 거래한 때의 실제 가격과 많이 다르면, 그 거래는 순위에서 빠질 수 있어요.
             </p>

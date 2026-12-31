@@ -53,7 +53,7 @@ export interface Notebook {
   /** 처음에 가지고 시작한 원 */
   start: number
   records: TradeRecord[]
-  /** 예전에 보유 종목 옆에 적던 지금 가격. 이제 새로 적지 않는다. */
+  /** 내 주식에서 그래프를 보고 확인한 지금 가격 */
   prices: Record<string, PriceNote>
   /** 직접 추가한 종목 */
   added: Stock[]
@@ -81,6 +81,8 @@ export interface Holding {
   cost: number
   /** 마지막으로 살 때의 환율 */
   rate: number
+  /** 남은 주식을 1주에 평균 얼마에 샀는지. 국내는 원, 미국은 달러 */
+  average: number
 }
 
 export interface Ledger {
@@ -159,7 +161,8 @@ export function readLedger({ start, records }: Pick<Notebook, 'start' | 'records
     const quantity = tidyShares(own.reduce((sum, lot) => sum + lot.left, 0))
     const cost = own.reduce((sum, lot) => sum + lot.cost, 0)
     const rate = own.at(-1)?.record.rate ?? 1
-    return quantity > 0 ? [{ symbol, quantity, cost, rate }] : []
+    const paid = own.reduce((sum, lot) => sum + lot.record.price * lot.left, 0)
+    return quantity > 0 ? [{ symbol, quantity, cost, rate, average: paid / quantity }] : []
   })
   return { cash, holdings, closings, isValid }
 }

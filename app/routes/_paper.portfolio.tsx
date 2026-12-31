@@ -1,17 +1,29 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 
 import { Change } from '../components/Change'
+import { PenCircle } from '../components/PenCircle'
 import { formatMoney, formatShares, formatSignedWon, formatTime, formatWon } from '../lib/format'
-import { formatRate, useRate } from '../notebook/exchange'
-import { type Holding, lastPriceOf, type Notebook, readLedger, wonOf } from '../notebook/records'
+import { useRate } from '../notebook/exchange'
+import { PriceCheck } from '../notebook/PriceCheck'
+import { FORMULA_MAX } from '../notebook/profit'
+import {
+  type Holding,
+  lastPriceOf,
+  type Notebook,
+  readLedger,
+  toMoney,
+  wonOf,
+} from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
 import { nameOf, useNotebook } from '../notebook/store'
+import { ProfitChart } from '../notebook/TradingViewChart'
 import { hiddenMeta } from '../lib/seo'
 import type { Route } from './+types/_paper.portfolio'
 
 export const meta: Route.MetaFunction = () => hiddenMeta('내 주식')
 
-/** 마지막에 적은 가격과 지금 환율로 본 원 가치 */
+/** 마지막에 적거나 확인한 가격과 지금 환율로 본 원 가치 */
 function valueOf(notebook: Notebook, holding: Holding, dollar: number | undefined): number {
   const { symbol, quantity, cost } = holding
   const last = lastPriceOf(notebook, symbol)
@@ -24,13 +36,18 @@ interface ItemProps {
   notebook: Notebook
   holding: Holding
   value: number
+  onCheck: () => void
 }
 
-function HoldingItem({ notebook, holding, value }: ItemProps) {
-  const { symbol, quantity, cost } = holding
+function HoldingItem({ notebook, holding, value, onCheck }: ItemProps) {
+  const { symbol, quantity, cost, average } = holding
   const currency = currencyOf(symbol)
   const name = nameOf(notebook, symbol)
   const last = lastPriceOf(notebook, symbol)
+  const isChecked = last !== null && last === notebook.prices[symbol]
+  // 산 가격밖에 모르면 손익이 아니라 환율이 움직인 만큼일 뿐이다.
+  const isKnown = isChecked || (last !== null && last.price !== toMoney(average))
+  const byRate = value - cost
 
   return (
     <li>
@@ -42,22 +59,78 @@ function HoldingItem({ notebook, holding, value }: ItemProps) {
           {formatShares(quantity)}주, {formatWon(cost)}에 삼
         </p>
       </div>
-      {last && (
-        <div>
-          <Change amount={formatSignedWon(value - cost)} ratio={value / cost - 1} />
+      <div>
+        {last && isKnown ? (
+          <>
+            <Change amount={formatSignedWon(value - cost)} ratio={value / cost - 1} />
+            <p>
+              {formatTime(last.at.slice(0, 16))}에 {isChecked ? '본' : '적은'}{' '}
+              {formatMoney(last.price, currency)} 기준
+            </p>
+          </>
+        ) : (
           <p>
-            {formatTime(last.at)}에 적은 {formatMoney(last.price, currency)} 기준
+            아직 지금 가격을 보지 않았어요.
+            {byRate !== 0 && (
+              <>
+                <br />
+                환율로만 {formatSignedWon(byRate)}
+              </>
+            )}
           </p>
-        </div>
-      )}
-      {/* 종목 쪽의 파는 쪽지로 가고, 가격 칸에 커서가 놓인다. */}
-      <Link className="sell-link" to={`${pathOf(symbol)}?side=sell`} aria-label={`${name} 팔기`}>
-        팔기
-        <svg viewBox="0 0 76 48" aria-hidden="true">
-          <path d="M47 5C29 1 7 8 5 23c-2 14 15 21 34 20 20-1 34-9 33-22C71 9 53 3 31 6" />
-        </svg>
-      </Link>
+        )}
+      </div>
+      <div className="holding-actions">
+        <button
+          className="peek"
+          type="button"
+          aria-label={`${name}, 얼마나 올랐을까?`}
+          onClick={onCheck}
+        >
+          얼마나 올랐을까?
+        </button>
+        {/* 종목 쪽의 파는 쪽지로 가고, 가격 칸에 커서가 놓인다. */}
+        <Link className="sell-link" to={`${pathOf(symbol)}?side=sell`} aria-label={`${name} 팔기`}>
+          팔기
+          <PenCircle />
+        </Link>
+      </div>
     </li>
+  )
+}
+
+/** 적지 않아도 보이는 수익률. TradingView 위젯이 보여 주는 미국 주식만 하나로 합쳐 그린다. */
+function LiveProfit({ notebook, holdings }: { notebook: Notebook; holdings: Holding[] }) {
+  const today = useRate()
+  const dollars = holdings.filter(({ symbol }) => currencyOf(symbol) === 'USD')
+  const drawn = dollars.toSorted((a, b) => b.cost - a.cost).slice(0, FORMULA_MAX)
+  const [first] = drawn
+  if (!first) return null
+
+  let subject = `미국 주식 ${String(drawn.length)}종목을 합친`
+  if (drawn.length === 1) subject = `${nameOf(notebook, first.symbol)}의`
+  else if (dollars.length > drawn.length) subject = `많이 산 ${subject}`
+
+  return (
+    <section className="live-profit">
+      <h2>지금 수익률</h2>
+      {today === undefined ? (
+        // 환율을 불러오기 전에 그리면 곧바로 다시 그려야 한다.
+        <div className="tv-chart profit">
+          <div className="tv-frame" />
+        </div>
+      ) : (
+        <ProfitChart
+          holdings={drawn}
+          rate={today?.won ?? first.rate}
+          label={`${subject} 지금 수익률`}
+        >
+          파란 숫자가 {subject} <strong>지금 수익률(%)</strong>이에요. 산 가격이 0이고, 환율이
+          오르내린 만큼도 들어 있어요. 보라색은 정규장이 아닌 때의 값이에요. 15분쯤 늦을 수 있어요.
+          {holdings.length > dollars.length && ' 국내 주식은 들어 있지 않아요.'}
+        </ProfitChart>
+      )}
+    </section>
   )
 }
 
@@ -69,6 +142,8 @@ export default function Portfolio() {
   const sold = closings.reduce((sum, closing) => sum + closing.cost, 0)
   const stocks = holdings.reduce((sum, item) => sum + valueOf(notebook, item, dollar), 0)
   const total = cash + stocks
+  /** 얼마나 올랐는지 보려고 고른 종목 */
+  const [checking, setChecking] = useState<string | null>(null)
 
   return (
     <>
@@ -99,6 +174,22 @@ export default function Portfolio() {
           </dd>
         </div>
       </dl>
+      {holdings.length > 0 && (
+        <p className="totals-note">
+          가진 주식은 마지막에 확인한 가격과 지금 환율로 계산했어요.{' '}
+          {holdings.length > 1 && (
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => {
+                setChecking(holdings[0]?.symbol ?? null)
+              }}
+            >
+              지금 가격으로 모두 맞추기
+            </button>
+          )}
+        </p>
+      )}
 
       {holdings.length === 0 ? (
         <div className="empty">
@@ -109,6 +200,7 @@ export default function Portfolio() {
         </div>
       ) : (
         <>
+          <LiveProfit notebook={notebook} holdings={holdings} />
           <section data-guide-target="holding">
             <h2>가지고 있는 주식</h2>
             <ul className="holdings">
@@ -118,16 +210,23 @@ export default function Portfolio() {
                   notebook={notebook}
                   holding={holding}
                   value={valueOf(notebook, holding, dollar)}
+                  onCheck={() => {
+                    setChecking(holding.symbol)
+                  }}
                 />
               ))}
             </ul>
           </section>
-          <p className="footnote">
-            시세를 자동으로 가져오지 않아, 그 종목에 마지막으로 적은 가격으로 계산합니다.{' '}
-            {dollar !== undefined &&
-              holdings.some(({ symbol }) => currencyOf(symbol) === 'USD') &&
-              `미국 주식은 지금 환율 1달러 ${formatRate(dollar)}으로 바꾸므로, 사고팔지 않아도 환율에 따라 손익이 바뀝니다.`}
-          </p>
+          {checking && (
+            <PriceCheck
+              notebook={notebook}
+              holdings={holdings}
+              first={checking}
+              onClose={() => {
+                setChecking(null)
+              }}
+            />
+          )}
         </>
       )}
     </>

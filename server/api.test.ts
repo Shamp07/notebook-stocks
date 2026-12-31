@@ -136,6 +136,22 @@ void test('돈이 모자라거나, 환율을 속이거나, 모양이 틀리면 �
   assert.equal((await call('PATCH', code, null)).status, 409)
 })
 
+void test('확인한 가격은 가진 주식에만 적고, 순위와 뉴스는 그대로다', async () => {
+  const { call, act, ranks, news } = setUp()
+  const { code } = await call('POST', '', {})
+  const look = (price: number) => act(code, { type: 'price', symbol: samsung, price })
+  assert.equal((await look(70_000)).status, 409)
+  await act(code, trade('buy', 70_000))
+  for (const price of [0, -1, NaN, 0.001]) assert.equal((await look(price)).status, 409)
+
+  const { status, notebook } = await look(700_000.004)
+  assert.equal(status, 200)
+  assert.deepEqual(notebook.prices, { [samsung]: { price: 700_000, at: '2027-01-04T10:00:07' } })
+  assert.equal(notebook.records.length, 1)
+  assert.deepEqual(await ranks(), [])
+  assert.deepEqual((await news(code)).articles, [])
+})
+
 void test('이익이 큰 다섯 명만 순위에 보이고, 되돌리면 빠진다', async () => {
   const { call, act, ranks } = setUp()
   const codes: string[] = []

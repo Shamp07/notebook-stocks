@@ -1,8 +1,8 @@
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { LostPage } from '../components/LostPage'
 import { Change } from '../components/Change'
-import { formatMoney, formatShares, formatSignedWon, formatTime, formatWon } from '../lib/format'
+import { formatMoney, formatShares, formatSignedWon, formatTime } from '../lib/format'
 import { hiddenMeta, pageMeta, SITE } from '../lib/seo'
 import { useIsHydrated } from '../lib/useIsHydrated'
 import { useRate } from '../notebook/exchange'
@@ -54,6 +54,7 @@ function Stock({ symbol }: { symbol: string }) {
   const navigate = useNavigate()
   const isHydrated = useIsHydrated()
   const [search] = useSearchParams()
+  const carried: unknown = useLocation().state
   const params = isHydrated ? search : new URLSearchParams()
 
   const name = nameOf(notebook, symbol)
@@ -86,6 +87,7 @@ function Stock({ symbol }: { symbol: string }) {
           notebook={notebook}
           symbol={symbol}
           initialSide={side}
+          brought={side === 'sell' ? carried : null}
           editing={editing}
           onEdited={() => {
             void navigate('/journal')
@@ -102,7 +104,7 @@ function Stock({ symbol }: { symbol: string }) {
                 </div>
                 <div>
                   <dt>평균 산 가격</dt>
-                  <dd>{formatWon(holding.cost / holding.quantity)}</dd>
+                  <dd>{formatMoney(holding.average, currency)}</dd>
                 </div>
                 <div>
                   <dt>마지막에 적은 {formatMoney(last.price, currency)}이면</dt>

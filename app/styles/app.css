@@ -770,6 +770,21 @@ body:has(.guide-shade) {
     transition: 280ms ease-out;
     transition-property: clip-path, left, top, width, height;
   }
+
+  .check-gain {
+    animation: write 420ms ease-out;
+  }
+}
+
+/* 왼쪽부터 손으로 써 나가듯 나타난다. */
+@keyframes write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
 }
 
 /* 색인 견출지 */
@@ -801,6 +816,16 @@ body:has(.guide-shade) {
 
 .tabs a.active {
   background: var(--marker);
+}
+
+/* 내 주식: 적지 않아도 보이는 수익률 */
+
+.live-profit {
+  margin-bottom: 40px;
+}
+
+.live-profit h2 {
+  margin-bottom: 12px;
 }
 
 /* 뉴스: 신문에서 오려 붙인 조각 */
@@ -1194,10 +1219,22 @@ body:has(.guide-shade) {
   margin: 16px 0 40px;
 }
 
+.totals:has(+ .totals-note) {
+  margin-bottom: 0;
+}
+
+.totals-note {
+  margin: 8px 0 32px;
+  color: var(--pencil);
+  font-size: 0.875rem;
+}
+
 /* 주문 쪽지: 뜯어낸 메모지 */
 
 .slip {
   position: relative;
+  /* 위에 붙은 테이프까지 보이게 */
+  scroll-margin-top: 28px;
   padding: 28px 22px 20px;
   background: #fffef6;
   box-shadow: 0 6px 18px rgb(30 30 30 / 18%);
@@ -1459,6 +1496,11 @@ body:has(.guide-shade) {
 .tv-chart.full > div,
 .tv-chart.full > p {
   height: clamp(340px, 60dvh, 520px);
+}
+
+.tv-chart.profit > div,
+.tv-chart.profit > p {
+  height: 240px;
 }
 
 .tradingview-widget-container,
@@ -1744,6 +1786,28 @@ body:has(.guide-shade) {
   font-size: 0.875rem;
 }
 
+.holding-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 24px;
+}
+
+/* 궁금해서 물결로 밑줄 친 말 */
+.peek {
+  min-height: 48px;
+  padding: 0 4px 6px;
+  border: 0;
+  background: none;
+  font: 700 1.375rem/1 var(--written);
+  text-decoration: underline wavy 1.5px var(--pencil);
+  text-underline-offset: 0.35em;
+}
+
+.peek:hover {
+  background: linear-gradient(transparent 40%, var(--marker) 40% 66%, transparent 66%);
+}
+
 /* 파란펜으로 쓰고 손으로 동그라미 친 말 */
 .sell-link {
   position: relative;
@@ -1933,6 +1997,123 @@ dialog form {
   gap: 24px;
 }
 
+/* 얼마나 올랐을까: 내 주식 위에 올려놓은 쪽지 */
+
+.price-check {
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overscroll-behavior: contain;
+}
+
+.price-check > div {
+  display: grid;
+  gap: 16px;
+  padding: 16px 28px 0;
+}
+
+.price-check p {
+  margin: 0;
+}
+
+.price-check header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.price-check h2 {
+  flex: 1;
+  outline: 0;
+}
+
+.price-check header p {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--pencil);
+  white-space: nowrap;
+}
+
+.check-close {
+  width: 44px;
+  height: 44px;
+  margin-right: -14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1.625rem;
+  line-height: 1;
+}
+
+.check-paid {
+  margin-top: -12px !important;
+  color: var(--pencil);
+}
+
+.price-check .tv-chart.profit > div,
+.price-check .tv-chart.profit > p {
+  height: clamp(260px, 44dvh, 360px);
+}
+
+.check-outside {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.price-check form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 2px 16px;
+}
+
+.price-check form label {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+}
+
+.price-check .line-input {
+  font-size: 1.75rem;
+}
+
+.price-check .line-input::placeholder {
+  font-size: 1.125rem;
+}
+
+/* 결과가 나와도 아래 단추가 밀리지 않게 자리를 비워 둔다. */
+.check-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  min-height: 84px;
+  /* 아래에 붙어 있는 단추에 가리지 않을 만큼 */
+  scroll-margin-bottom: 88px;
+}
+
+.check-gain {
+  font: 700 clamp(1.75rem, 8.5vw, 2.25rem) / 1.2 var(--written);
+}
+
+.check-result .sell-link {
+  padding: 0 26px;
+  font-size: clamp(1.25rem, 6.2vw, 1.5rem);
+  white-space: nowrap;
+}
+
+.price-check footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 -28px;
+  padding: 8px 28px 24px;
+  background: #fffef6;
+}
+
 @media (max-width: 1000px) {
   .stock-body {
     grid-template-columns: minmax(0, 1fr);
@@ -2114,11 +2295,22 @@ dialog form {
 
   .add-fields,
   .holdings li {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
 
-  .holdings .sell-link {
-    grid-area: 1 / 2 / span 2;
+  .price-check > div {
+    gap: 14px;
+    padding: 10px 18px 0;
+  }
+
+  .price-check footer {
+    margin: 0 -18px;
+    padding: 8px 18px 16px;
+  }
+
+  .price-check footer .button {
+    flex: 1;
   }
 }
 
