@@ -1,12 +1,14 @@
 import { type SyntheticEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
+import { Change } from '../components/Change'
 import { InfoTip } from '../components/InfoTip'
 import { formatMoney, formatShares, formatSignedWon, formatTime, formatWon } from '../lib/format'
 import { decimalOf, digitsOf, withCommas } from '../lib/input'
 import { type Action, RATE_CHANGED } from './actions'
 import { formatRate, refreshRate, useRate } from './exchange'
 import { reportMissing, type SlipStep } from './guide'
+import { useLooks } from './looks'
 import {
   availableCash,
   availableShares,
@@ -24,10 +26,10 @@ import {
   wonOf,
 } from './records'
 import { NEWS_PROFIT } from './news'
-import { readBrought } from './profit'
+import { gainOfSelling, readBrought } from './profit'
 import { currencyOf } from './stocks'
 import { TradeText } from './TradeText'
-import { nowText, send, useAccount } from './store'
+import { nowText, send, useAccount, useMyId } from './store'
 
 const amounts = [
   { label: '10만 원', value: 100_000 },
@@ -132,7 +134,7 @@ export function RecordSlip({
   else if (size.unit === 'shares') quantity = Number(size.text) || 0
   else if (perShare > 0) quantity = floorShares(Number(size.text) / perShare, symbol)
   const total = wonOf({ price: priceValue, rate, quantity })
-  const last = lastPriceOf(notebook, symbol)
+  const last = lastPriceOf(notebook.records, symbol, useLooks(useMyId()).prices[symbol])
 
   const wonText = size?.unit === 'won' ? size.text : total > 0 ? String(total) : ''
   let sharesText = ''
@@ -163,9 +165,13 @@ export function RecordSlip({
   }, [missing])
 
   const verb = side === 'buy' ? '샀다' : '팔았다'
+  const draft = { side, price: toMoney(priceValue), quantity, reason, memo }
+  const gain =
+    side === 'sell' && !problem
+      ? gainOfSelling({ ...notebook, records: others }, { ...draft, symbol, rate, at })
+      : null
 
   const save = async () => {
-    const draft = { side, price: toMoney(priceValue), quantity, reason, memo }
     let action: Action = { type: 'write', draft: { ...draft, symbol, rate } }
     if (editing) {
       const { id } = editing
@@ -410,6 +416,12 @@ export function RecordSlip({
             <span>{side === 'buy' ? '낸 돈' : '받은 돈'}</span>
             <span className="written">{formatWon(total)}</span>
           </p>
+          {gain && (
+            <p className="slip-total slip-gain">
+              <span>이렇게 팔면</span>
+              <Change amount={formatSignedWon(gain.profit)} ratio={gain.ratio} />
+            </p>
+          )}
           <p id="slip-problem" className="slip-problem">
             {receipt ? '' : problem}
           </p>

@@ -829,37 +829,39 @@ body:has(.guide-shade) {
   background: var(--marker);
 }
 
-/* 내 주식: 적지 않아도 보이는 수익률 */
+/* 내 주식: 왼쪽에는 적지 않아도 보이는 수익률 표, 오른쪽에는 가진 주식 */
 
-.live-profit {
-  margin-bottom: 40px;
+.my-stocks {
+  display: grid;
+  gap: 40px;
+}
+
+.with-table {
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
 }
 
 .live-profit h2 {
   margin-bottom: 8px;
 }
 
-.profit-key {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 18px;
-  margin-bottom: 14px;
+.live-profit > .text-button {
+  margin-top: 4px;
 }
 
-.profit-key span {
-  white-space: nowrap;
+/* 이름과 값 두 칸만 보이는 너비. 넓히면 헷갈리는 '변동%' 칸이 나온다. */
+.tv-chart.table {
+  max-width: 300px;
 }
 
-/* 위젯이 지금 값을 적는 파란 칸과 같은 모양 */
-.profit-key b {
-  margin-right: 4px;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: #2962ff;
-  color: #fff;
-  font-size: 0.875rem;
-  font-weight: 400;
+.tv-chart.table > .tv-frame {
+  min-height: 240px;
+  background: none;
+  outline: 0;
+}
+
+.tv-chart.table .tradingview-widget-copyright {
+  background: none;
 }
 
 /* 뉴스: 신문에서 오려 붙인 조각 */
@@ -1253,11 +1255,7 @@ body:has(.guide-shade) {
   margin: 16px 0 40px;
 }
 
-.totals:has(+ .totals-note) {
-  margin-bottom: 0;
-}
-
-/* 처음보다: 그래프에서 본 숫자를 적으면 손익이 나온다 */
+/* 처음보다: 표에서 본 숫자를 적으면 손익이 나온다 */
 
 .since-bought dt {
   flex: none;
@@ -1315,12 +1313,6 @@ body:has(.guide-shade) {
 
 .glance p {
   flex-basis: 100%;
-}
-
-.totals-note {
-  margin: 8px 0 32px;
-  color: var(--pencil);
-  font-size: 0.875rem;
 }
 
 /* 주문 쪽지: 뜯어낸 메모지 */
@@ -1420,6 +1412,12 @@ body:has(.guide-shade) {
   margin: 8px 0 16px;
   padding: 6px 0;
   border-block: 1px solid var(--rule);
+}
+
+/* 팔기 전에 미리 보는 손익 */
+.slip-gain {
+  margin-top: -16px;
+  border-top: 0;
 }
 
 .slip-total .written {
@@ -1867,10 +1865,11 @@ body:has(.guide-shade) {
 }
 
 .holdings li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px 24px;
+  justify-content: flex-end;
+  gap: 8px 24px;
   padding: 16px 0;
   border-bottom: 1px solid var(--rule);
 }
@@ -1878,6 +1877,10 @@ body:has(.guide-shade) {
 .holdings p {
   color: var(--pencil);
   font-size: 0.875rem;
+}
+
+.holdings li > :first-child {
+  flex: 1 1 150px;
 }
 
 .holding-actions {
@@ -2145,11 +2148,6 @@ dialog form {
   color: var(--pencil);
 }
 
-.price-check .tv-chart.profit > div,
-.price-check .tv-chart.profit > p {
-  height: clamp(260px, 44dvh, 360px);
-}
-
 .check-outside {
   display: grid;
   justify-items: start;
@@ -2388,9 +2386,8 @@ dialog form {
   }
 
   .add-fields,
-  .holdings li {
+  .with-table {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
   }
 
   .price-check > div {

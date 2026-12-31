@@ -4,7 +4,6 @@ import { InfoTip } from '../components/InfoTip'
 import { directionOf, formatSignedWon, formatTime } from '../lib/format'
 import { decimalOf } from '../lib/input'
 import { isStale, type Standing } from './profit'
-import { send } from './store'
 import { useNow } from './useNow'
 
 function percentText(value: number): string {
@@ -12,26 +11,18 @@ function percentText(value: number): string {
   return `${value === 0 ? '' : sign}${Math.abs(value).toFixed(2)}%`
 }
 
-/** 수익률 그래프에서 본 숫자를 적는 칸 */
-function GlanceForm({ onDone }: { onDone: () => void }) {
+/** 수익률 표에서 본 숫자를 적는 칸 */
+function GlanceForm({ onWrite }: { onWrite: (percent: number) => void }) {
   // 아이폰의 숫자 자판에는 빼기가 없어 부호는 단추로도 바꾼다.
   const [isMinus, setIsMinus] = useState(false)
   const [text, setText] = useState('')
-  const [problem, setProblem] = useState('')
-  const [isBusy, setIsBusy] = useState(false)
-  const isReady = text !== '' && Number.isFinite(Number(text)) && !isBusy
-
-  const save = async () => {
-    setIsBusy(true)
-    const reply = await send({ type: 'glance', percent: Number(text) * (isMinus ? -1 : 1) })
-    setIsBusy(false)
-    if ('problem' in reply) setProblem(reply.problem)
-    else onDone()
-  }
+  const percent = Number(text) * (isMinus ? -1 : 1)
+  // 산 돈보다 더 잃을 수는 없다.
+  const isReady = text !== '' && percent > -100
 
   const handleSubmit = (event: SyntheticEvent) => {
     event.preventDefault()
-    if (isReady) void save()
+    if (isReady) onWrite(percent)
   }
 
   return (
@@ -51,7 +42,7 @@ function GlanceForm({ onDone }: { onDone: () => void }) {
         inputMode="decimal"
         autoComplete="off"
         enterKeyHint="done"
-        aria-label="수익률 그래프의 파란 숫자"
+        aria-label="수익률 표의 숫자"
         placeholder="1.43"
         value={text}
         onChange={(event) => {
@@ -65,19 +56,21 @@ function GlanceForm({ onDone }: { onDone: () => void }) {
       <button className="text-button" type="submit" disabled={!isReady}>
         적기
       </button>
-      {problem && <p role="status">{problem}</p>}
     </form>
   )
 }
 
 interface Props {
   standing: Standing
+  /** 표에서 적을 줄의 이름 */
+  row: string
   /** 미국 주식과 국내 주식을 함께 가졌는지 */
   isMixed: boolean
+  onWrite: (percent: number) => void
 }
 
-/** 가진 주식이 처음 살 때보다 얼마나 올랐는지. 미국 주식은 그래프에서 본 수익률을 적으면 나온다. */
-export function SinceBought({ standing, isMixed }: Props) {
+/** 가진 주식이 처음 살 때보다 얼마나 올랐는지. 미국 주식은 표에서 본 수익률을 적으면 나온다. */
+export function SinceBought({ standing, row, isMixed, onWrite }: Props) {
   const { value, cost, basis, at, percent } = standing
   const [isWriting, setIsWriting] = useState(false)
   const now = useNow()
@@ -98,8 +91,8 @@ export function SinceBought({ standing, isMixed }: Props) {
           {basis !== 'none' && (
             <>
               {' '}
-              아래 <strong>‘지금 수익률’ 그래프의 파란 숫자</strong>를 그대로 적어 주세요. −1.43이면
-              −를 고르고 1.43을 적어요. 얼마를 벌거나 잃었는지 원으로 계산해요.
+              아래 <strong>수익률 표의 ‘{row}’ 옆 숫자</strong>를 그대로 적어 주세요. −1.43이면 −를
+              고르고 1.43을 적어요. 사거나 팔면 비워지니 다시 적어 주세요.
             </>
           )}
         </InfoTip>
@@ -107,7 +100,8 @@ export function SinceBought({ standing, isMixed }: Props) {
       <dd>
         {isAsking ? (
           <GlanceForm
-            onDone={() => {
+            onWrite={(written) => {
+              onWrite(written)
               setIsWriting(false)
             }}
           />
@@ -116,10 +110,10 @@ export function SinceBought({ standing, isMixed }: Props) {
             {formatSignedWon(value - cost)} {percentText(ratio)}
           </span>
         )}
-        {!isAsking && at && (
+        {!isAsking && percent !== null && (
           <p>
             <span>
-              {when}에 {percent === null ? '본 가격' : `적은 ${percentText(percent)}`} 기준
+              {when}에 적은 {percentText(percent)} 기준
               {isMixed && ', 국내 주식도 합침'}
             </span>
             <button

@@ -136,35 +136,16 @@ void test('돈이 모자라거나, 환율을 속이거나, 모양이 틀리면 �
   assert.equal((await call('PATCH', code, null)).status, 409)
 })
 
-void test('확인한 가격은 가진 주식에만 적고, 순위와 뉴스는 그대로다', async () => {
-  const { call, act, ranks, news } = setUp()
-  const { code } = await call('POST', '', {})
-  const look = (price: number) => act(code, { type: 'price', symbol: samsung, price })
-  assert.equal((await look(70_000)).status, 409)
-  await act(code, trade('buy', 70_000))
-  for (const price of [0, -1, NaN, 0.001]) assert.equal((await look(price)).status, 409)
-
-  const { status, notebook } = await look(700_000.004)
-  assert.equal(status, 200)
-  assert.deepEqual(notebook.prices, { [samsung]: { price: 700_000, at: '2027-01-04T10:00:07' } })
-  assert.equal(notebook.records.length, 1)
-  assert.deepEqual(await ranks(), [])
-  assert.deepEqual((await news(code)).articles, [])
-})
-
-void test('적은 수익률은 미국 주식이 있을 때만 받고, 미국 주식을 거래하면 지운다', async () => {
+void test('보고 적은 가격과 수익률은 서버에 남기지 않는다', async () => {
   const { call, act } = setUp()
   const { code } = await call('POST', '', {})
-  const glance = (percent: unknown) => call('PATCH', code, { type: 'glance', percent })
   await act(code, trade('buy', 70_000))
-  assert.equal((await glance(-1.43)).status, 409)
-  const apple = { symbol: 'NASDAQ:AAPL', side: 'buy', price: 200, rate: 1300, quantity: 1 } as const
-  const buy = { type: 'write', draft: { ...apple, reason: '', memo: '' } } as const
-  await act(code, buy)
-  for (const percent of [-100, null, '1', 1e9]) assert.equal((await glance(percent)).status, 409)
-  assert.equal((await glance(-1.43)).notebook.glance?.percent, -1.43)
-  assert.equal((await act(code, trade('buy', 70_000))).notebook.glance?.percent, -1.43)
-  assert.equal((await act(code, buy)).notebook.glance, null)
+  for (const type of ['price', 'glance']) {
+    const action = { type, symbol: samsung, price: 1, percent: 1 }
+    assert.equal((await call('PATCH', code, action)).status, 409)
+  }
+  const { notebook } = await call('GET', code)
+  assert.deepEqual(Object.keys(notebook), ['version', 'name', 'start', 'records', 'added'])
 })
 
 void test('이익이 큰 다섯 명만 순위에 보이고, 되돌리면 빠진다', async () => {

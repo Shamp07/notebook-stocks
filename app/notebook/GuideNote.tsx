@@ -17,10 +17,11 @@ import {
   useGuide,
   useMissing,
 } from './guide'
+import { useLooks } from './looks'
 import { drawnOf, standingOf } from './profit'
 import { LOCK_MINUTES, readLedger } from './records'
 import { marketOf, symbolFromPath } from './stocks'
-import { useNotebook } from './store'
+import { useMyId, useNotebook } from './store'
 
 interface Content {
   title: string
@@ -93,8 +94,8 @@ function contentOf(step: GuideView, pathname: string, isKnown: boolean): Content
         title: '팔기 전에도 손익이 보여요',
         text: (
           <>
-            그래프의 <strong>파란 숫자가 지금 내 수익률</strong>이에요. −1.43이면 1.43% 손해,
-            1.43이면 1.43% 이익이에요. 방금 샀다면 0에 가까워요. 이 숫자를 다음에 적어요.
+            <strong>표의 숫자가 지금 내 수익률(%)</strong>이에요. −1.43이면 1.43% 손해, 1.43이면
+            1.43% 이익이에요. 그 아래는 번 돈이고요. 방금 샀다면 0에 가까워요.
           </>
         ),
       }
@@ -104,8 +105,8 @@ function contentOf(step: GuideView, pathname: string, isKnown: boolean): Content
             title: '내 손익이 나왔어요!',
             text: (
               <>
-                그래프는 계속 움직여요. 15분이 지나면 <strong>‘갱신하기’</strong>가 뜨니, 그때 새
-                숫자로 바꿔 적어요.
+                시세는 계속 움직여요. 15분이 지나면 <strong>‘갱신하기’</strong>가 뜨고, 사거나 팔면
+                비워져요. 그때 새 숫자를 적어요.
               </>
             ),
           }
@@ -113,7 +114,7 @@ function contentOf(step: GuideView, pathname: string, isKnown: boolean): Content
             title: '본 숫자를 그대로 적어요',
             text: (
               <>
-                파란 숫자를 <strong>‘처음보다’</strong>에 적고 ‘적기’를 누르면 원으로 계산해요.
+                수익률 숫자를 <strong>‘처음보다’</strong>에 적고 ‘적기’를 누르면 원으로 계산해요.
                 마이너스면 <strong>+를 눌러 −로</strong> 바꿔요.
               </>
             ),
@@ -123,8 +124,8 @@ function contentOf(step: GuideView, pathname: string, isKnown: boolean): Content
         title: '여기서 지켜보다 팔아요',
         text: (
           <>
-            지금 얼마인지 궁금하면 <strong>‘얼마나 올랐을까?’</strong>, 팔고 싶으면{' '}
-            <strong>‘팔기’</strong>를 눌러요. 팔고 나면 ‘돌아보기’에서 언제 잘했는지 볼 수 있어요.
+            팔고 싶으면 <strong>‘팔기’</strong>를 눌러요. 국내 주식은 ‘얼마나 올랐을까?’로 지금
+            가격을 확인해요. 팔고 나면 ‘돌아보기’에서 언제 잘했는지 볼 수 있어요.
           </>
         ),
       }
@@ -160,7 +161,7 @@ interface Spot {
 const targetOf = (step: GuideView): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-guide-target='${step}']`)
 
-/** 숫자를 적을 때 보고 적을 그래프. 짚은 곳과 함께 밝힌다. */
+/** 숫자를 적을 때 보고 적을 표. 짚은 곳과 함께 밝힌다. */
 const chartOf = (step: GuideView): Element | null =>
   step === 'since' ? document.querySelector('.live-profit .tv-frame') : null
 
@@ -183,7 +184,7 @@ function measure(step: GuideView, note: HTMLElement): Spot | null {
   // 종목 목록은 길어서 위에, 나머지는 바로 아래에 붙인다.
   let noteTop = bottom + GAP
   if (step === 'stock') noteTop = Math.max(top - GAP - note.offsetHeight, EDGE)
-  // 좁은 화면에서는 적는 칸과 그래프 사이가 넓다. 그 사이에 넣어 둘 다 보이게 한다.
+  // 좁은 화면에서는 적는 칸과 표 사이가 넓다. 그 사이에 넣어 둘 다 보이게 한다.
   if (chart && chart.top - own.bottom >= note.offsetHeight + GAP) {
     noteTop = Math.round(own.bottom - page.top + GAP)
   }
@@ -199,7 +200,7 @@ function reveal(step: GuideView, spot: Spot): void {
   let y = window.scrollY
   if (y > top) y = top
   if (y < bottom - height) y = bottom - height
-  // 쪽지가 칸과 그래프 사이에 있으면 적는 칸부터 보인다.
+  // 쪽지가 칸과 표 사이에 있으면 적는 칸부터 보인다.
   if (spot.noteBottom < spot.bottom) y = Math.min(y, top)
   if (y === window.scrollY) return
   const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -213,6 +214,7 @@ export function GuideNote() {
   const notebook = useNotebook()
   const count = notebook.records.length
   const { holdings } = readLedger(notebook)
+  const looks = useLooks(useMyId())
   const [place, setPlace] = useState<{ pathname: string; step: SlipStep | LookStep }>({
     pathname,
     step: 'chart',
@@ -239,7 +241,7 @@ export function GuideNote() {
       pathname={pathname}
       count={count}
       hasChart={hasChart}
-      isKnown={standingOf(notebook, holdings, undefined).basis !== 'unknown'}
+      isKnown={standingOf(holdings, notebook.records, looks, undefined).basis !== 'unknown'}
       onMove={(next) => {
         setPlace({ pathname, step: next })
       }}

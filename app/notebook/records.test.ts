@@ -83,7 +83,7 @@ void test('소수점 주식을 나눠 팔아도 금액과 수량이 남거나 �
 
 void test('달러 지갑이 있던 첫 버전의 공책을 원으로 옮긴다', () => {
   const record = { id: 1, symbol: apple, side: 'buy', at: '2026-12-30T12:50', reason: '', memo: '' }
-  const old = { version: 1, name: '민지', prices: {}, added: [] }
+  const old = { version: 1, name: '민지', added: [] }
   const full = { ...old, records: [{ ...record, price: 100, quantity: 100 }] }
   const moved = parseNotebook(JSON.stringify(full))
   assert.equal(moved?.start, 23_343_701)
@@ -165,10 +165,14 @@ void test('5분이 지나면 이유만 고칠 수 있고, 시각은 언제나 �
 
 void test('가장 최근에 적은 가격을 안다', () => {
   let notebook = write(createNotebook(), {})
-  assert.equal(lastPriceOf(notebook, samsung)?.price, 70_000)
-  notebook = { ...notebook, prices: { [samsung]: { price: 72_000, at: '2027-01-04T11:00' } } }
-  assert.equal(lastPriceOf(notebook, samsung)?.price, 72_000)
-  assert.equal(lastPriceOf(notebook, apple), null)
+  const { records } = notebook
+  assert.equal(lastPriceOf(records, samsung, undefined)?.price, 70_000)
+  const later = { price: 72_000, at: '2027-01-04T11:00' }
+  assert.equal(lastPriceOf(records, samsung, later)?.price, 72_000)
+  // 확인한 뒤에 거래를 적었으면 거래한 가격이 더 새것이다.
+  const earlier = { price: 72_000, at: '2027-01-03T11:00' }
+  assert.equal(lastPriceOf(records, samsung, earlier)?.price, 70_000)
+  assert.equal(lastPriceOf(records, apple, undefined), null)
 })
 
 void test('저장한 공책은 그대로 읽히고, 깨진 기록은 버린다', () => {

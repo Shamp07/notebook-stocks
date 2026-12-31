@@ -1,13 +1,20 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 
-import { profitFormula } from './profit'
+import { percentFormula, wonFormula } from './profit'
 import type { Holding } from './records'
 import { codeOf } from './stocks'
 
 const HOST = 'https://s3.tradingview.com/external-embedding'
 
-/** full은 종목 쪽의 큰 그래프, mini는 목록의 작은 그래프, profit은 내 주식의 수익률 그래프 */
-type Size = 'full' | 'mini' | 'profit'
+/** full은 종목 쪽의 큰 그래프, mini는 목록의 작은 그래프, profit은 수익률 그래프, table은 종목마다의 수익률 표 */
+type Size = 'full' | 'mini' | 'profit' | 'table'
+
+const scripts: Record<Size, string> = {
+  full: 'advanced-chart',
+  mini: 'mini-symbol-overview',
+  profit: 'advanced-chart',
+  table: 'market-quotes',
+}
 
 /** 누를 수 있는 큰 그래프들이 함께 쓰는 설정 */
 function commonSettings() {
@@ -77,15 +84,17 @@ interface WidgetProps {
   /** 출처에 적을 종목. 여러 종목을 합친 그래프면 null */
   source: string | null
   label: string
+  /** 안에 든 줄 수로 정하는 높이 */
+  height?: number
   children?: ReactNode
 }
 
 /**
  * TradingView가 제공하는 위젯. 화면만 빌려 오는 것이라 가격을 읽을 수는 없다.
- * 화면에 들어올 때 불러온다. 작은 그래프는 누르지 못하게 하고, 감싼 카드가 대신 눌린다.
+ * 화면에 들어올 때 불러온다. 작은 그래프와 표는 누르거나 옆으로 넘기지 못하게 한다.
  * 출처 표시는 TradingView가 주는 코드 그대로 두어야 한다. 문구, 링크, 클래스를 바꾸지 않는다.
  */
-function Widget({ size, settings, source, label, children }: WidgetProps) {
+function Widget({ size, settings, source, label, height, children }: WidgetProps) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [isBroken, setIsBroken] = useState(false)
 
@@ -95,7 +104,7 @@ function Widget({ size, settings, source, label, children }: WidgetProps) {
 
     const load = () => {
       const script = document.createElement('script')
-      script.src = `${HOST}/embed-widget-${size === 'mini' ? 'mini-symbol-overview' : 'advanced-chart'}.js`
+      script.src = `${HOST}/embed-widget-${scripts[size]}.js`
       script.async = true
       script.textContent = settings
       script.addEventListener('error', () => {
@@ -106,12 +115,13 @@ function Widget({ size, settings, source, label, children }: WidgetProps) {
       frame.replaceChildren(widget, createCopyright(source), script)
     }
 
-    // 위젯이 iframe을 넣으면 작은 그래프는 키보드로도 들어가지 않게 한다. 출처 링크는 그대로 눌린다.
+    // 위젯이 iframe을 넣으면 키보드로도 들어가지 않게 한다. 출처 링크는 그대로 눌린다.
     const inserted = new MutationObserver(() => {
       const iframe = frame.querySelector('iframe')
       if (iframe) iframe.inert = true
     })
-    if (size === 'mini') inserted.observe(frame, { childList: true, subtree: true })
+    if (size === 'mini' || size === 'table')
+      inserted.observe(frame, { childList: true, subtree: true })
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -132,7 +142,7 @@ function Widget({ size, settings, source, label, children }: WidgetProps) {
   return (
     <figure className={`tv-chart ${size}`} aria-label={label}>
       {/* 위젯이 자기 상자의 높이를 바꾸므로 바깥 상자로 크기를 정한다. */}
-      <div className="tv-frame" hidden={isBroken}>
+      <div className="tv-frame" hidden={isBroken} style={height ? { height } : undefined}>
         <div ref={frameRef} className="tradingview-widget-container" />
       </div>
       {isBroken && <p className="tv-broken">그래프를 불러오지 못했어요.</p>}
@@ -167,37 +177,83 @@ export function TradingViewChart({ symbol, name, size }: ChartProps) {
 }
 
 interface ProfitProps {
-  /** 미국 주식만. 여럿이면 하나로 합쳐 그린다. */
+  /** 미국 주식만 */
   holdings: Holding[]
   /** 1달러에 몇 원인지 */
   rate: number
   label: string
-  /** 아래 칸에 가격도 그릴지. 한 종목일 때만 쓴다. */
-  hasPrice?: boolean
   children: ReactNode
 }
 
+/** 표의 머리, 묶음 이름, 한 줄, 아래 로고 자리의 높이. 위젯이 정한 크기다. */
+const HEAD = 52
+const GROUP = 38
+const ROW = 36
+const FOOT = 84
+
 /**
- * 산 가격을 0으로 놓은 수익률(%) 그래프. 적지 않아도 지금 얼마나 올랐는지 보인다.
- * 위젯은 종목 대신 계산식도 받는다. 계산식은 하루 단위로만 그려진다.
+ * 종목마다 지금 얼마나 올랐는지 적힌 표. 가진 사람이 아무것도 적지 않아도 보인다.
+ * 위젯은 종목 대신 계산식을, 이름 대신 우리가 정한 글을 받는다. 계산은 TradingView가 한다.
  */
-export function ProfitChart({ holdings, rate, label, hasPrice = false, children }: ProfitProps) {
-  const only = holdings.length === 1 ? holdings[0] : undefined
+export function ProfitTable({
+  holdings,
+  nameOf,
+  rate,
+  label,
+  children,
+}: ProfitProps & { nameOf: (symbol: string) => string }) {
+  const rowsOf = (formula: typeof percentFormula) => [
+    ...(holdings.length > 1 ? [{ name: formula(holdings, rate), displayName: '모두 합치면' }] : []),
+    ...holdings.map((holding) => ({
+      name: formula([holding], rate),
+      displayName: nameOf(holding.symbol),
+    })),
+  ]
+  const groups = [
+    { name: '수익률 (%)', symbols: rowsOf(percentFormula) },
+    { name: '번 돈 (만 원)', symbols: rowsOf(wonFormula) },
+  ]
+  const settings = JSON.stringify({
+    width: '100%',
+    height: '100%',
+    locale: 'kr',
+    colorTheme: 'light',
+    isTransparent: true,
+    showSymbolLogo: false,
+    symbolsGroups: groups,
+  })
+  const rows = groups.reduce((sum, { symbols }) => sum + symbols.length, 0)
+  return (
+    <Widget
+      key={settings}
+      size="table"
+      settings={settings}
+      source={null}
+      label={label}
+      height={HEAD + GROUP * groups.length + ROW * rows + FOOT}
+    >
+      {children}
+    </Widget>
+  )
+}
+
+/** 산 가격을 0으로 놓은 수익률(%) 그래프. 여럿이면 하나로 합친다. 계산식은 하루 단위로만 그려진다. */
+export function ProfitChart({ holdings, rate, label, children }: ProfitProps) {
+  const [only, second] = holdings
   const settings = JSON.stringify({
     ...commonSettings(),
-    symbol: profitFormula(holdings, rate),
+    symbol: percentFormula(holdings, rate),
     interval: 'D',
     style: '3',
     hide_top_toolbar: true,
     hide_legend: true,
-    ...(hasPrice && only && { compareSymbols: [{ symbol: only.symbol, position: 'NewPane' }] }),
   })
   return (
     <Widget
       key={settings}
       size="profit"
       settings={settings}
-      source={only?.symbol ?? null}
+      source={only && !second ? only.symbol : null}
       label={label}
     >
       {children}

@@ -17,7 +17,8 @@ import {
 } from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
 import { TradeText } from '../notebook/TradeText'
-import { nameOf, send, useAccount, useNotebook } from '../notebook/store'
+import { useLooks } from '../notebook/looks'
+import { nameOf, send, useAccount, useMyId, useNotebook } from '../notebook/store'
 import { hiddenMeta } from '../lib/seo'
 import { useNow } from '../notebook/useNow'
 import type { Route } from './+types/_paper.journal'
@@ -41,7 +42,8 @@ function Result({ notebook, record, closings, dollar }: ResultProps) {
     (record.quantity - own.reduce((sum, closing) => sum + closing.quantity, 0)).toFixed(8),
   )
   const rate = currencyOf(record.symbol) === 'USD' ? (dollar ?? record.rate) : 1
-  const last = lastPriceOf(notebook, record.symbol)
+  const { symbol } = record
+  const last = lastPriceOf(notebook.records, symbol, useLooks(useMyId()).prices[symbol])
   const change = own.length > 0 && (
     <Change amount={formatSignedWon(profit)} ratio={cost > 0 ? profit / cost : 0} />
   )

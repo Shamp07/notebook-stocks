@@ -47,22 +47,12 @@ export interface PriceNote {
   at: string
 }
 
-/** 가진 미국 주식을 합친 수익률 그래프에서 보고 적은 숫자 */
-export interface Glance {
-  percent: number
-  at: string
-}
-
 export interface Notebook {
   version: 2
   name: string
   /** 처음에 가지고 시작한 원 */
   start: number
   records: TradeRecord[]
-  /** 내 주식에서 그래프를 보고 확인한 지금 가격 */
-  prices: Record<string, PriceNote>
-  /** 미국 주식을 사거나 팔면 산 돈이 달라지므로 지운다. */
-  glance: Glance | null
   /** 직접 추가한 종목 */
   added: Stock[]
 }
@@ -107,8 +97,6 @@ export function createNotebook(): Notebook {
     name: '',
     start: START_CASH,
     records: [],
-    prices: {},
-    glance: null,
     added: [],
   }
 }
@@ -299,10 +287,13 @@ export function eraseRecord(notebook: Notebook, id: number, now: string): Notebo
   )
 }
 
-/** 그 종목에 가장 최근에 적은 가격 */
-export function lastPriceOf(notebook: Notebook, symbol: string): PriceNote | null {
-  const own = sortRecords(notebook.records.filter((record) => record.symbol === symbol)).at(-1)
-  const note = notebook.prices[symbol]
+/** 그 종목에 가장 최근에 적거나, 그보다 나중에 확인한 가격 */
+export function lastPriceOf(
+  records: TradeRecord[],
+  symbol: string,
+  note: PriceNote | undefined,
+): PriceNote | null {
+  const own = sortRecords(records.filter((record) => record.symbol === symbol)).at(-1)
   if (!own) return note ?? null
   return note && note.at >= own.at ? note : { price: own.price, at: own.at }
 }
@@ -345,24 +336,6 @@ function isStock(value: unknown): value is Stock {
   )
 }
 
-function readPrices(value: unknown): Record<string, PriceNote> {
-  const prices: Record<string, PriceNote> = {}
-  if (!isObject(value)) return prices
-  for (const [symbol, note] of Object.entries(value)) {
-    if (isObject(note) && typeof note.price === 'number' && typeof note.at === 'string') {
-      prices[symbol] = { price: note.price, at: note.at }
-    }
-  }
-  return prices
-}
-
-function readGlance(value: unknown): Glance | null {
-  if (!isObject(value) || typeof value.percent !== 'number' || typeof value.at !== 'string') {
-    return null
-  }
-  return { percent: value.percent, at: value.at }
-}
-
 /** 첫 버전의 공책을 원 지갑 하나로 옮긴다. 가지고 있던 달러도 원으로 바꿔 더한다. */
 function upgrade(value: unknown): unknown {
   if (!isObject(value) || value.version !== 1 || !Array.isArray(value.records)) return value
@@ -393,9 +366,7 @@ export function parseNotebook(text: string | null): Notebook | null {
       value.added.every(isStock)
     ) {
       const { name, start, records, added } = value
-      const prices = readPrices(value.prices)
-      const glance = readGlance(value.glance)
-      return { version: 2, name, start, records, prices, glance, added }
+      return { version: 2, name, start, records, added }
     }
   } catch {
     // 깨진 기록은 없는 것으로 본다.

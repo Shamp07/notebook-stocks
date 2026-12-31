@@ -6,11 +6,12 @@ import { formatMoney, formatShares, formatSignedWon, formatTime } from '../lib/f
 import { hiddenMeta, pageMeta, SITE } from '../lib/seo'
 import { useIsHydrated } from '../lib/useIsHydrated'
 import { useRate } from '../notebook/exchange'
+import { useLooks } from '../notebook/looks'
 import { lastPriceOf, readLedger, sortRecords, wonOf } from '../notebook/records'
 import { RecordSlip } from '../notebook/RecordSlip'
 import { codeOf, currencyOf, defaultStocks, pathOf, symbolFromPath } from '../notebook/stocks'
 import { TradeText } from '../notebook/TradeText'
-import { nameOf, useNotebook } from '../notebook/store'
+import { nameOf, useMyId, useNotebook } from '../notebook/store'
 import { StockChart } from '../notebook/StockChart'
 import type { Route } from './+types/_paper.stocks.$id'
 
@@ -63,7 +64,7 @@ function Stock({ symbol }: { symbol: string }) {
   const editing = own.find((record) => String(record.id) === params.get('edit'))
   const side = params.get('side') === 'sell' ? 'sell' : 'buy'
   const holding = readLedger(notebook).holdings.find((item) => item.symbol === symbol)
-  const last = lastPriceOf(notebook, symbol)
+  const last = lastPriceOf(notebook.records, symbol, useLooks(useMyId()).prices[symbol])
   const today = useRate()
   const rate = currency === 'USD' ? (today?.won ?? holding?.rate ?? 1) : 1
   const value = holding && last ? wonOf({ price: last.price, rate, quantity: holding.quantity }) : 0

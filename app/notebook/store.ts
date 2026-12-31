@@ -3,6 +3,7 @@ import { createStored } from '../lib/createStored'
 import type { Action } from './actions'
 import { type CheckBook, readCheckBooks } from './check'
 import { formatCode, readCode } from './code'
+import { forgetGlance } from './looks'
 import { type Article, type NewsAction, readArticles } from './news'
 import { createNotebook, isObject, type Notebook, parseNotebook } from './records'
 import { codeOf, defaultStocks, type Stock } from './stocks'
@@ -56,6 +57,14 @@ const account = createStored<Account>({
 
 export const useNotebook = stored.useStored
 export const useAccount = account.useStored
+
+/** 지금 공책의 번호. 아직 없으면 빈 글 */
+export function useMyId(): string {
+  return readCode(useAccount().code)?.id ?? ''
+}
+
+/** 가진 주식을 바꾸는 일 */
+const trades: Action['type'][] = ['write', 'change', 'erase', 'reset']
 
 const OFFLINE = '서버에 닿지 못했어요. 잠시 뒤 다시 해 주세요.'
 
@@ -129,6 +138,7 @@ export async function send(action: Action): Promise<Reply> {
   const opened = await ensure()
   if ('problem' in opened) return opened
   const reply = await call('PATCH', account.read().code, action)
+  if ('notebook' in reply && trades.includes(action.type)) forgetGlance()
   // 적혔는데 답만 못 받았을 수 있다. 두 번 적지 않도록 서버의 공책을 다시 읽는다.
   if ('problem' in reply && reply.problem === OFFLINE) {
     const latest = await refresh()

@@ -2,25 +2,16 @@ import { type SyntheticEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { PenCircle } from '../components/PenCircle'
-import {
-  directionOf,
-  formatMoney,
-  formatPercent,
-  formatShares,
-  formatSignedWon,
-  formatWon,
-} from '../lib/format'
-import { decimalOf, digitsOf, withCommas } from '../lib/input'
-import { useRate } from './exchange'
-import { type BroughtPrice, type Gain, gainOf } from './profit'
-import { type Holding, type Notebook, toMoney } from './records'
-import { codeOf, currencyOf, pathOf } from './stocks'
-import { nameOf, send } from './store'
-import { ProfitChart } from './TradingViewChart'
+import { directionOf, formatPercent, formatShares, formatSignedWon, formatWon } from '../lib/format'
+import { digitsOf, withCommas } from '../lib/input'
+import { notePrice } from './looks'
+import { type BroughtPrice, gainOf } from './profit'
+import type { Holding, Notebook } from './records'
+import { codeOf, pathOf } from './stocks'
+import { nameOf, nowText, useMyId } from './store'
 
 /** 산 가격에서 어떻게 움직였는지 한 줄로 */
-function movedText({ average }: Holding, price: number, gain: Gain, isUsd: boolean): string {
-  if (isUsd) return `주가 ${formatPercent(gain.byPrice)}, 환율 ${formatPercent(gain.byRate)}`
+function movedText(average: number, price: number): string {
   const moved = Math.round(price - average)
   if (moved === 0) return '산 가격과 같아요.'
   return `1주에 ${formatWon(Math.abs(moved))} ${moved > 0 ? '올랐어요' : '내렸어요'}.`
@@ -28,47 +19,36 @@ function movedText({ average }: Holding, price: number, gain: Gain, isUsd: boole
 
 interface CheckProps {
   holding: Holding
-  name: string
   /** 다음에 볼 종목의 이름. 마지막이면 없음 */
   nextName: string | undefined
   onNext: () => void
 }
 
-/** 종목 하나의 그래프와, 지금 가격을 적는 칸 */
-function Check({ holding, name, nextName, onNext }: CheckProps) {
+/** 종목 하나의 그래프로 가는 길과, 지금 가격을 적는 칸 */
+function Check({ holding, nextName, onNext }: CheckProps) {
   const { symbol, quantity, average } = holding
-  const currency = currencyOf(symbol)
-  const isUsd = currency === 'USD'
-  const today = useRate()
-  const rate = isUsd ? (today?.won ?? holding.rate) : 1
+  const owner = useMyId()
 
   const [text, setText] = useState('')
   const [checked, setChecked] = useState<BroughtPrice | null>(null)
-  const [problem, setProblem] = useState('')
   const nextRef = useRef<HTMLButtonElement>(null)
   const resultRef = useRef<HTMLDivElement>(null)
 
-  const price = toMoney(Number(text))
+  const price = Number(text)
   // 확인한 뒤에 칸을 고치면 다시 확인할 때까지 결과를 감춘다.
   const shown = checked?.price === price ? checked : null
-  const gain = shown && gainOf(holding, price, rate)
+  const gain = shown && gainOf(holding, price, 1)
 
   // 화면이 낮으면 결과가 아래에 가려진다.
   useEffect(() => {
     if (shown) resultRef.current?.scrollIntoView({ block: 'nearest' })
   }, [shown])
 
-  const save = async () => {
-    const reply = await send({ type: 'price', symbol, price })
-    if ('problem' in reply) setProblem(`확인한 가격을 적어 두지 못했어요. ${reply.problem}`)
-  }
-
   const handleSubmit = (event: SyntheticEvent) => {
     event.preventDefault()
     if (!(price > 0)) return
     setChecked({ price, checkedAt: Date.now() })
-    setProblem('')
-    void save()
+    notePrice(owner, symbol, { price, at: nowText() })
     // 엔터만 눌러 다음 종목으로 넘어갈 수 있게 한다. 터치 화면에서는 자판도 내려간다.
     nextRef.current?.focus({ preventScroll: true })
   }
@@ -76,55 +56,40 @@ function Check({ holding, name, nextName, onNext }: CheckProps) {
   return (
     <>
       <p className="check-paid">
-        {formatShares(quantity)}주, 1주에 평균 {formatMoney(average, currency)}에 삼
+        {formatShares(quantity)}주, 1주에 평균 {formatWon(average)}에 삼
       </p>
 
-      {isUsd ? (
-        // 환율을 불러오기 전에 그리면 곧바로 다시 그려야 한다.
-        today === undefined ? (
-          <div className="tv-chart profit">
-            <div className="tv-frame" />
-          </div>
-        ) : (
-          <ProfitChart holdings={[holding]} rate={rate} label={`${name} 수익률과 가격`} hasPrice>
-            위 파란 숫자는 <strong>수익률(%)</strong>이에요. −1.54라면 <strong>1.54% 손해</strong>
-            예요. 아래 파란 숫자는 <strong>지금 가격(달러)</strong>이에요. 15분쯤 늦을 수 있어요.
-          </ProfitChart>
-        )
-      ) : (
-        <div className="check-outside">
-          <p>국내 주식은 새 창에서 지금 가격을 보고 아래에 적어 주세요.</p>
-          <a
-            className="button"
-            href={`https://finance.naver.com/item/fchart.naver?code=${codeOf(symbol)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            네이버 증권에서 그래프 열기
-          </a>
-          <a
-            href={`https://kr.tradingview.com/symbols/${symbol.replace(':', '-')}/`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            TradingView에서 열기
-          </a>
-        </div>
-      )}
+      <div className="check-outside">
+        <p>국내 주식은 새 창에서 지금 가격을 보고 아래에 적어 주세요.</p>
+        <a
+          className="button"
+          href={`https://finance.naver.com/item/fchart.naver?code=${codeOf(symbol)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          네이버 증권에서 그래프 열기
+        </a>
+        <a
+          href={`https://kr.tradingview.com/symbols/${symbol.replace(':', '-')}/`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          TradingView에서 열기
+        </a>
+      </div>
 
       <form onSubmit={handleSubmit}>
-        <label htmlFor="check-price">지금 1주에 얼마인가요? ({isUsd ? '달러' : '원'})</label>
+        <label htmlFor="check-price">지금 1주에 얼마인가요? (원)</label>
         <input
           id="check-price"
           className="line-input written"
-          inputMode="decimal"
+          inputMode="numeric"
           autoComplete="off"
           enterKeyHint="done"
           placeholder="그래프에서 본 가격"
-          value={isUsd ? text : withCommas(text)}
+          value={withCommas(text)}
           onChange={(event) => {
-            const typed = event.target.value
-            setText(isUsd ? decimalOf(typed, 2) : digitsOf(typed))
+            setText(digitsOf(event.target.value))
           }}
         />
         <button className="button" type="submit" disabled={!(price > 0)}>
@@ -139,10 +104,9 @@ function Check({ holding, name, nextName, onNext }: CheckProps) {
               <p className={`check-gain ${directionOf(Math.round(gain.profit))}`}>
                 {formatSignedWon(gain.profit)} {formatPercent(gain.ratio)}
               </p>
-              <p>{movedText(holding, price, gain, isUsd)}</p>
+              <p>{movedText(average, price)}</p>
             </>
           )}
-          {problem && <p>{problem}</p>}
         </div>
         {shown && (
           <Link className="sell-link" to={`${pathOf(symbol)}?side=sell`} state={shown}>
@@ -170,7 +134,7 @@ interface Props {
 }
 
 /**
- * 내 주식에서 바로 뜨는 창. 그래프를 보고 지금 가격을 적으면 얼마나 올랐는지 알려 주고,
+ * 내 주식에서 바로 뜨는 창. 표에 나오지 않는 국내 주식에 쓴다. 그래프를 보고 지금 가격을 적으면 얼마나 올랐는지 알려 주고,
  * 그 가격을 그대로 파는 쪽지로 가져간다. 여러 종목을 가졌으면 이어서 본다.
  */
 export function PriceCheck({ notebook, holdings, first, onClose }: Props) {
@@ -246,7 +210,6 @@ export function PriceCheck({ notebook, holdings, first, onClose }: Props) {
         <Check
           key={symbol}
           holding={holding}
-          name={name}
           nextName={after && nameOf(notebook, after.symbol)}
           onNext={() => {
             if (after) setSymbol(after.symbol)
