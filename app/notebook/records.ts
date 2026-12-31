@@ -53,7 +53,7 @@ export interface Notebook {
   /** 처음에 가지고 시작한 원 */
   start: number
   records: TradeRecord[]
-  /** 보유 종목 옆에 적어 둔 지금 가격 */
+  /** 예전에 보유 종목 옆에 적던 지금 가격. 이제 새로 적지 않는다. */
   prices: Record<string, PriceNote>
   /** 직접 추가한 종목 */
   added: Stock[]

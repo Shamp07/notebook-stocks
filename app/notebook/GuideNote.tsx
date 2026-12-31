@@ -89,8 +89,8 @@ function contentOf(step: GuideView, pathname: string): Content {
         title: '여기서 지켜보다 팔아요',
         text: (
           <>
-            산 주식마다 지금 가격을 적으면 손익을 다시 계산하고, <strong>‘팔기’</strong>를 누르면
-            파는 쪽지가 나와요. 팔고 나면 ‘돌아보기’에서 언제 잘했는지 볼 수 있어요.
+            그래프를 보다가 팔고 싶을 때 <strong>‘팔기’</strong>를 누르면 파는 쪽지가 나와요. 팔고
+            나면 ‘돌아보기’에서 언제 잘했는지 볼 수 있어요.
           </>
         ),
       }

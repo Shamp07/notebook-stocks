@@ -1,4 +1,3 @@
-import { type SyntheticEvent, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Change } from '../components/Change'
@@ -6,7 +5,7 @@ import { formatMoney, formatShares, formatSignedWon, formatTime, formatWon } fro
 import { useRate } from '../notebook/exchange'
 import { type Holding, lastPriceOf, type Notebook, readLedger, wonOf } from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
-import { nameOf, send, useNotebook } from '../notebook/store'
+import { nameOf, useNotebook } from '../notebook/store'
 import { hiddenMeta } from '../lib/seo'
 import type { Route } from './+types/_paper.portfolio'
 
@@ -29,28 +28,9 @@ interface ItemProps {
 
 function HoldingItem({ notebook, holding, value }: ItemProps) {
   const { symbol, quantity, cost } = holding
-  const [input, setInput] = useState('')
-  const [problem, setProblem] = useState('')
   const currency = currencyOf(symbol)
   const name = nameOf(notebook, symbol)
   const last = lastPriceOf(notebook, symbol)
-  const price = Number(input)
-  const isValid = Number.isFinite(price) && price > 0
-
-  const save = async () => {
-    const reply = await send({ type: 'price', symbol, price })
-    if ('problem' in reply) setProblem(reply.problem)
-    else {
-      setProblem('')
-      setInput('')
-    }
-  }
-
-  const handleSubmit = (event: SyntheticEvent) => {
-    event.preventDefault()
-    if (!isValid) return
-    void save()
-  }
 
   return (
     <li>
@@ -70,26 +50,10 @@ function HoldingItem({ notebook, holding, value }: ItemProps) {
           </p>
         </div>
       )}
-      <form onSubmit={handleSubmit}>
-        <input
-          className="line-input written"
-          inputMode="decimal"
-          autoComplete="off"
-          aria-label={`${name} 1주의 지금 가격 (${currency === 'USD' ? '달러' : '원'})`}
-          placeholder={currency === 'USD' ? '1주에 몇 달러' : '1주에 얼마'}
-          value={input}
-          onChange={(event) => {
-            setInput(event.target.value.replace(/[^\d.]/g, '').slice(0, 10))
-          }}
-        />
-        <button className="text-button" type="submit" disabled={!isValid}>
-          적기
-        </button>
-        <Link className="sell-link" to={`${pathOf(symbol)}?side=sell`}>
-          팔기
-        </Link>
-      </form>
-      {problem && <p role="status">{problem}</p>}
+      {/* 종목 쪽의 파는 쪽지로 가고, 가격 칸에 커서가 놓인다. */}
+      <Link className="sell-link" to={`${pathOf(symbol)}?side=sell`} aria-label={`${name} 팔기`}>
+        팔기
+      </Link>
     </li>
   )
 }
@@ -156,8 +120,8 @@ export default function Portfolio() {
             </ul>
           </section>
           <p className="footnote">
-            시세를 자동으로 가져오지 않습니다. 그래프에서 본 지금 가격을 적으면 그 가격으로 다시
-            계산합니다. 미국 주식의 손익에는 환율이 오르내린 만큼도 들어갑니다.
+            시세를 자동으로 가져오지 않아, 그 종목에 마지막으로 적은 가격으로 계산합니다. 미국
+            주식의 손익에는 환율이 오르내린 만큼도 들어갑니다.
           </p>
         </>
       )}

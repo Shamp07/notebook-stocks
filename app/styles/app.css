@@ -1723,24 +1723,21 @@ body:has(.guide-shade) {
   font-size: 0.875rem;
 }
 
-.holdings form {
+.sell-link {
   display: flex;
   align-items: center;
-  gap: 16px;
-}
-
-.holdings .line-input {
-  width: 120px;
-}
-
-.holdings .text-button:disabled {
-  color: #6f7277;
-}
-
-.sell-link {
-  padding: 10px 0;
+  justify-content: center;
+  min-width: 72px;
+  min-height: 44px;
+  border: 1.5px solid var(--blue);
+  border-radius: 4px;
   color: var(--blue);
   font-weight: 600;
+  text-decoration: none;
+}
+
+.sell-link:hover {
+  background: rgb(28 64 194 / 8%);
 }
 
 .journal.records li {
@@ -2053,11 +2050,11 @@ dialog form {
 
   .add-fields,
   .holdings li {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .holdings .line-input {
-    flex: 1;
+  .holdings .sell-link {
+    grid-area: 1 / 2 / span 2;
   }
 }
 

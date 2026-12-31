@@ -1,4 +1,4 @@
-import { type SyntheticEvent, useEffect, useState } from 'react'
+import { type SyntheticEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { InfoTip } from '../components/InfoTip'
@@ -105,6 +105,15 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   const [hasWritten, setHasWritten] = useState(false)
   const [isNews, setIsNews] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
+  const priceRef = useRef<HTMLInputElement>(null)
+
+  // 내 주식에서 '팔기'를 눌러 왔으면 바로 가격을 적게 한다.
+  const isSelling = initialSide === 'sell' && !editing
+  useEffect(() => {
+    if (!isSelling) return
+    priceRef.current?.focus({ preventScroll: true })
+    priceRef.current?.scrollIntoView({ block: 'center' })
+  }, [isSelling])
 
   // 나중에 산 가격을 확인할 수 있도록 언제나 적는 순간의 시각으로 남긴다. 고칠 때도 바꾸지 못한다.
   const at = editing?.at ?? nowText()
@@ -249,6 +258,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
             </div>
             <input
               id="price"
+              ref={priceRef}
               className="line-input written"
               inputMode="decimal"
               autoComplete="off"
