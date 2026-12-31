@@ -825,7 +825,30 @@ body:has(.guide-shade) {
 }
 
 .live-profit h2 {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
+}
+
+.profit-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin-bottom: 14px;
+}
+
+.profit-key span {
+  white-space: nowrap;
+}
+
+/* 위젯이 지금 값을 적는 파란 칸과 같은 모양 */
+.profit-key b {
+  margin-right: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #2962ff;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 /* 뉴스: 신문에서 오려 붙인 조각 */

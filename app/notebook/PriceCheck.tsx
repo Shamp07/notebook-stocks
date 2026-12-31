@@ -87,8 +87,8 @@ function Check({ holding, name, nextName, onNext }: CheckProps) {
           </div>
         ) : (
           <ProfitChart holdings={[holding]} rate={rate} label={`${name} 수익률과 가격`} hasPrice>
-            위 숫자가 <strong>지금 수익률(%)</strong>, 아래 숫자가 <strong>지금 가격</strong>이에요.
-            15분쯤 늦을 수 있어요.
+            위 파란 숫자는 <strong>수익률(%)</strong>이에요. −1.54라면 <strong>1.54% 손해</strong>
+            예요. 아래 파란 숫자는 <strong>지금 가격(달러)</strong>이에요. 15분쯤 늦을 수 있어요.
           </ProfitChart>
         )
       ) : (

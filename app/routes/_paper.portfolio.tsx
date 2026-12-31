@@ -113,7 +113,17 @@ function LiveProfit({ notebook, holdings }: { notebook: Notebook; holdings: Hold
 
   return (
     <section className="live-profit">
-      <h2>지금 수익률</h2>
+      <h2>지금 수익률 (%)</h2>
+      {/* 위젯의 숫자에는 %를 붙일 수 없어, 같은 모양으로 읽는 법을 보여 준다. */}
+      <p className="profit-key">
+        <strong>파란 숫자에 %를 붙여 읽어요.</strong>
+        <span>
+          예: <b>−1.54</b> 1.54% <strong className="down">손해</strong>
+        </span>
+        <span>
+          <b>1.54</b> 1.54% <strong className="up">이익</strong>
+        </span>
+      </p>
       {today === undefined ? (
         // 환율을 불러오기 전에 그리면 곧바로 다시 그려야 한다.
         <div className="tv-chart profit">
@@ -125,8 +135,8 @@ function LiveProfit({ notebook, holdings }: { notebook: Notebook; holdings: Hold
           rate={today?.won ?? first.rate}
           label={`${subject} 지금 수익률`}
         >
-          파란 숫자가 {subject} <strong>지금 수익률(%)</strong>이에요. 산 가격이 0이고, 환율이
-          오르내린 만큼도 들어 있어요. 보라색은 정규장이 아닌 때의 값이에요. 15분쯤 늦을 수 있어요.
+          {subject} 수익률이에요. 산 가격이 0이고, 환율이 오르내린 만큼도 들어 있어요. 보라색은
+          정규장이 아닌 때의 값이에요. 15분쯤 늦을 수 있어요.
           {holdings.length > dollars.length && ' 국내 주식은 들어 있지 않아요.'}
         </ProfitChart>
       )}
