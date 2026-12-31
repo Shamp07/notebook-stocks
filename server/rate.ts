@@ -21,7 +21,6 @@ export interface CurrentRate {
   refreshIn: number
 }
 
-const RATE = 'rate#hour'
 const HOUR_MS = 60 * 60 * 1000
 /** 새 환율을 받지 못했을 때 다시 해 보기까지 기다리는 시간 */
 const RETRY_MS = 5 * 60 * 1000
@@ -68,11 +67,13 @@ function readHourRate(body: string | undefined): HourRate | null {
  * 새 환율을 받지 못하면 전 것을 쓰고, 한 번도 받지 못했으면 null.
  */
 export function createHourRate({ store, fetchRate: fetchNew, now }: Services) {
+  // 미리 보기에는 App ID가 없을 수 있다. 같은 표를 쓰는 실제 사이트에 다른 곳의 환율이 섞이지 않게 나눠 둔다.
+  const key = process.env.OPENEXCHANGERATES_APP_ID ? 'rate#market' : 'rate#daily'
   let known: HourRate | null = null
   let retryAt = 0
 
   async function load(hour: string): Promise<void> {
-    const item = await store.get(RATE)
+    const item = await store.get(key)
     known = readHourRate(item?.body)
     if (known?.hour === hour) return
 
@@ -82,11 +83,11 @@ export function createHourRate({ store, fetchRate: fetchNew, now }: Services) {
       return
     }
     const next = { rate, hour }
-    if (await store.put(RATE, { rev: (item?.rev ?? 0) + 1, body: JSON.stringify(next) })) {
+    if (await store.put(key, { rev: (item?.rev ?? 0) + 1, body: JSON.stringify(next) })) {
       known = next
     } else {
       // 다른 곳에서 먼저 정했으면 그것을 따른다.
-      known = readHourRate((await store.get(RATE))?.body)
+      known = readHourRate((await store.get(key))?.body)
     }
   }
 

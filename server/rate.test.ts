@@ -58,6 +58,17 @@ void test('동시에 정해도 모두 같은 환율을 쓴다', async () => {
   assert.equal(one?.rate, two?.rate)
 })
 
+void test('다른 곳에서 받은 환율은 섞이지 않는다', async () => {
+  const store = memoryStore()
+  const read = (rate: number) =>
+    createHourRate({ store, now: () => 0, fetchRate: () => Promise.resolve(rate) })()
+  assert.equal((await read(1300)).rate, 1300)
+  process.env.OPENEXCHANGERATES_APP_ID = 'secret'
+  assert.equal((await read(1310)).rate, 1310)
+  delete process.env.OPENEXCHANGERATES_APP_ID
+  assert.equal((await read(1320)).rate, 1300)
+})
+
 void test('App ID가 있으면 한 시간마다 바뀌는 곳에서 받는다', async () => {
   const urls: string[] = []
   let body: unknown = { base: 'USD', rates: { KRW: 1333.456789 } }
