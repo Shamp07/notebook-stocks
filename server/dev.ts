@@ -63,7 +63,8 @@ export function devApi(): Plugin {
     },
     configurePreviewServer: ({ middlewares }) => {
       serve(middlewares)
-      servePages(middlewares, 'build/client')
+      // React Router는 빌드할 때도 이 서버로 HTML을 만든다. 그때는 끼어들지 않는다.
+      if (process.env.IS_RR_BUILD_REQUEST !== 'yes') servePages(middlewares, 'build/client')
     },
   }
 }

@@ -1,4 +1,4 @@
-import { copyFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { Config } from '@react-router/dev/config'
@@ -23,6 +23,8 @@ export default {
       ].join('\n'),
     )
     // Vercel은 없는 주소에 404.html을 404로 답한다. 화면은 앱이 그린다.
-    await copyFile(join(client, '__spa-fallback.html'), join(client, '404.html'))
+    const fallback = await readFile(join(client, '__spa-fallback.html'), 'utf8')
+    if (fallback.includes('<h1')) throw new Error('빈 HTML 자리에 다른 쪽이 들어갔습니다.')
+    await writeFile(join(client, '404.html'), fallback)
   },
 } satisfies Config
