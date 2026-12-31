@@ -90,7 +90,7 @@ export function SinceBought({ standing, isMixed }: Props) {
     at?.slice(0, 10) === now.slice(0, 10) ? at.slice(11, 16) : formatTime(at?.slice(0, 16) ?? '')
 
   return (
-    <div className="since-bought">
+    <div className="since-bought" data-guide-target="since">
       <dt className="tip-row">
         처음보다
         <InfoTip label="처음보다를 보는 방법">

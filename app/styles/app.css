@@ -685,6 +685,17 @@ shamp-badge {
   font-size: 0.9375rem;
 }
 
+.guide-key {
+  width: fit-content;
+  margin-bottom: 4px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--red);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
 .guide-count {
   float: right;
   margin-left: 12px;

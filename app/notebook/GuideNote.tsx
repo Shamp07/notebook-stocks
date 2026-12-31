@@ -6,16 +6,19 @@ import {
   canPass,
   endGuide,
   type GuideView,
-  guideSteps,
+  type LookStep,
+  lookSteps,
   skipWriting,
   type SlipStep,
   slipSteps,
   startGuide,
   stepOf,
+  stepsFor,
   useGuide,
   useMissing,
 } from './guide'
-import { LOCK_MINUTES } from './records'
+import { drawnOf, standingOf } from './profit'
+import { LOCK_MINUTES, readLedger } from './records'
 import { marketOf, symbolFromPath } from './stocks'
 import { useNotebook } from './store'
 
@@ -24,7 +27,7 @@ interface Content {
   text: ReactNode
 }
 
-function contentOf(step: GuideView, pathname: string): Content {
+function contentOf(step: GuideView, pathname: string, isKnown: boolean): Content {
   const symbol = symbolFromPath(pathname.slice('/stocks/'.length))
   const isUs = symbol !== null && marketOf(symbol) === 'us'
 
@@ -84,6 +87,36 @@ function contentOf(step: GuideView, pathname: string): Content {
         title: '첫 줄을 적었어요!',
         text: '적은 거래는 여기에 쌓여요. 이제 산 주식을 어디서 보고 어떻게 파는지 봐요.',
       }
+    case 'gain':
+      return {
+        title: '팔기 전에도 손익이 보여요',
+        text: (
+          <>
+            그래프의 <strong>파란 숫자가 지금 내 수익률</strong>이에요. −1.43이면 1.43% 손해,
+            1.43이면 1.43% 이익이에요. 방금 샀다면 0에 가까워요. 이 숫자를 다음에 적어요.
+          </>
+        ),
+      }
+    case 'since':
+      return isKnown
+        ? {
+            title: '내 손익이 나왔어요!',
+            text: (
+              <>
+                그래프는 계속 움직여요. 15분이 지나면 <strong>‘갱신하기’</strong>가 뜨니, 그때 새
+                숫자로 바꿔 적어요.
+              </>
+            ),
+          }
+        : {
+            title: '본 숫자를 그대로 적어요',
+            text: (
+              <>
+                파란 숫자를 <strong>‘처음보다’</strong>에 적고 ‘적기’를 누르면 원으로 계산해요.
+                마이너스면 <strong>+를 눌러 −로</strong> 바꿔요.
+              </>
+            ),
+          }
     case 'holding':
       return {
         title: '여기서 지켜보다 팔아요',
@@ -126,17 +159,33 @@ interface Spot {
 const targetOf = (step: GuideView): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-guide-target='${step}']`)
 
+/** 숫자를 적을 때 보고 적을 그래프. 짚은 곳과 함께 밝힌다. */
+const chartOf = (step: GuideView): Element | null =>
+  step === 'since' ? document.querySelector('.live-profit .tv-frame') : null
+
 function measure(step: GuideView, note: HTMLElement): Spot | null {
   const target = targetOf(step)
   if (!target) return null
-  const box = target.getBoundingClientRect()
+  const own = target.getBoundingClientRect()
+  const chart = chartOf(step)?.getBoundingClientRect()
+  const box = {
+    left: Math.min(own.left, chart?.left ?? own.left),
+    top: Math.min(own.top, chart?.top ?? own.top),
+    right: Math.max(own.right, chart?.right ?? own.right),
+    bottom: Math.max(own.bottom, chart?.bottom ?? own.bottom),
+  }
   const page = document.body.getBoundingClientRect()
   const left = Math.round(Math.max(box.left - page.left - RING, 0))
   const right = Math.round(Math.min(box.right - page.left + RING, page.width))
   const top = Math.round(box.top - page.top - RING)
   const bottom = Math.round(box.bottom - page.top + RING)
   // 종목 목록은 길어서 위에, 나머지는 바로 아래에 붙인다.
-  const noteTop = step === 'stock' ? Math.max(top - GAP - note.offsetHeight, EDGE) : bottom + GAP
+  let noteTop = bottom + GAP
+  if (step === 'stock') noteTop = Math.max(top - GAP - note.offsetHeight, EDGE)
+  // 좁은 화면에서는 적는 칸과 그래프 사이가 넓다. 그 사이에 넣어 둘 다 보이게 한다.
+  if (chart && chart.top - own.bottom >= note.offsetHeight + GAP) {
+    noteTop = Math.round(own.bottom - page.top + GAP)
+  }
   const noteLeft = Math.max(Math.min(left, page.width - note.offsetWidth - EDGE), EDGE)
   return { left, top, right, bottom, noteLeft, noteTop, noteBottom: noteTop + note.offsetHeight }
 }
@@ -145,10 +194,12 @@ function measure(step: GuideView, note: HTMLElement): Spot | null {
 function reveal(step: GuideView, spot: Spot): void {
   const height = window.innerHeight
   const top = Math.min(spot.top, spot.noteTop) - EDGE
-  const bottom = (step === 'stock' ? spot.top : spot.noteBottom) + EDGE
+  const bottom = (step === 'stock' ? spot.top : Math.max(spot.bottom, spot.noteBottom)) + EDGE
   let y = window.scrollY
   if (y > top) y = top
   if (y < bottom - height) y = bottom - height
+  // 쪽지가 칸과 그래프 사이에 있으면 적는 칸부터 보인다.
+  if (spot.noteBottom < spot.bottom) y = Math.min(y, top)
   if (y === window.scrollY) return
   const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   window.scrollTo({ top: y, behavior: isStill ? 'auto' : 'smooth' })
@@ -158,14 +209,26 @@ function reveal(step: GuideView, spot: Spot): void {
 export function GuideNote() {
   const { pathname } = useLocation()
   const guide = useGuide()
-  const count = useNotebook().records.length
-  const [place, setPlace] = useState<{ pathname: string; step: SlipStep }>({
+  const notebook = useNotebook()
+  const count = notebook.records.length
+  const { holdings } = readLedger(notebook)
+  const [place, setPlace] = useState<{ pathname: string; step: SlipStep | LookStep }>({
     pathname,
     step: 'chart',
   })
   // 다른 종목을 고르면 그래프부터 다시 본다.
-  const slipStep = place.pathname === pathname ? place.step : 'chart'
-  const step = stepOf({ guide, pathname, count, slipStep })
+  const here = place.pathname === pathname ? place.step : undefined
+  const step = stepOf({
+    guide,
+    pathname,
+    count,
+    slipStep: slipSteps.find((one) => one === here) ?? 'chart',
+    lookStep: lookSteps.find((one) => one === here) ?? 'gain',
+    hasChart: drawnOf(holdings).length > 0,
+  })
+  // 국내 종목을 고르면 수익률 그래프의 차례가 빠진다.
+  const symbol = symbolFromPath(pathname.slice('/stocks/'.length))
+  const hasChart = drawnOf(holdings).length > 0 || (count === 0 && !symbol?.startsWith('KRX:'))
 
   if (!step) return null
   return createPortal(
@@ -174,6 +237,8 @@ export function GuideNote() {
       step={step}
       pathname={pathname}
       count={count}
+      hasChart={hasChart}
+      isKnown={standingOf(notebook, holdings, undefined).basis !== 'unknown'}
       onMove={(next) => {
         setPlace({ pathname, step: next })
       }}
@@ -186,20 +251,24 @@ interface Props {
   step: GuideView
   pathname: string
   count: number
-  onMove: (step: SlipStep) => void
+  hasChart: boolean
+  /** 가진 주식이 얼마나 올랐는지 적었는지 */
+  isKnown: boolean
+  onMove: (step: SlipStep | LookStep) => void
 }
 
-function Note({ step, pathname, count, onMove }: Props) {
+function Note({ step, pathname, count, hasChart, isKnown, onMove }: Props) {
   const ref = useRef<HTMLElement>(null)
   const navigate = useNavigate()
   const missing = useMissing()
   const [spot, setSpot] = useState<Spot | null>(null)
 
   const slipStep = slipSteps.find((one) => one === step)
-  const index = slipStep ? slipSteps.indexOf(slipStep) : -1
-  const before = slipSteps[index - 1]
-  const after = slipStep && slipSteps[index + 1]
-  const isReady = slipStep !== undefined && canPass(slipStep, missing)
+  const steps: readonly (SlipStep | LookStep)[] = slipStep ? slipSteps : hasChart ? lookSteps : []
+  const index = steps.findIndex((one) => one === step)
+  const before = steps[index - 1]
+  const after = index < 0 ? undefined : steps[index + 1]
+  const isReady = slipStep ? canPass(slipStep, missing) : step !== 'since' || isKnown
 
   // 그래프나 글씨가 늦게 불려 와 자리가 밀려도 따라가도록, 떠 있는 동안 계속 잰다.
   useEffect(() => {
@@ -224,7 +293,7 @@ function Note({ step, pathname, count, onMove }: Props) {
 
   // 터치 화면에서는 자판이 쪽지를 가리므로 직접 누를 때까지 기다린다.
   useEffect(() => {
-    if (step !== 'price' && step !== 'amount') return
+    if (step !== 'price' && step !== 'amount' && step !== 'since') return
     if (!window.matchMedia('(pointer: fine)').matches) return
     targetOf(step)?.querySelector('input')?.focus({ preventScroll: true })
   }, [step])
@@ -254,7 +323,7 @@ function Note({ step, pathname, count, onMove }: Props) {
 
   // 칸에서 엔터를 누르면 거래를 적는 대신 다음 차례로 간다.
   useEffect(() => {
-    if (!after) return
+    if (!after || !slipStep) return
     const handleKey = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
       event.preventDefault()
@@ -264,11 +333,14 @@ function Note({ step, pathname, count, onMove }: Props) {
     return () => {
       document.removeEventListener('keydown', handleKey)
     }
-  }, [after, isReady, onMove])
+  }, [after, slipStep, isReady, onMove])
 
-  const { title, text } = contentOf(step, pathname)
+  const { title, text } = contentOf(step, pathname, isKnown)
+  const all = stepsFor(hasChart)
   const number =
-    step === 'offer' ? 0 : guideSteps.indexOf(step === 'written' ? 'holding' : step) + 1
+    step === 'offer'
+      ? 0
+      : all.indexOf(step === 'written' ? (hasChart ? 'gain' : 'holding') : step) + 1
 
   return (
     <>
@@ -308,11 +380,12 @@ function Note({ step, pathname, count, onMove }: Props) {
         <div aria-live="polite">
           {number > 0 && (
             <p className="guide-count">
-              <span className="visually-hidden">모두 {guideSteps.length}개 중 </span>
+              <span className="visually-hidden">모두 {all.length}개 중 </span>
               {number}
-              <span aria-hidden="true"> / {guideSteps.length}</span>
+              <span aria-hidden="true"> / {all.length}</span>
             </p>
           )}
+          {(step === 'gain' || step === 'since') && <p className="guide-key">가장 중요해요</p>}
           <h2>{title}</h2>
           <p>{text}</p>
         </div>
@@ -363,6 +436,18 @@ function Note({ step, pathname, count, onMove }: Props) {
               이전
             </button>
           )}
+          {/* 그래프가 나오지 않아도 막히지 않게 한다. */}
+          {step === 'since' && !isKnown && (
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => {
+                onMove('holding')
+              }}
+            >
+              나중에
+            </button>
+          )}
           {after && (
             <button
               className="button"
@@ -398,5 +483,5 @@ function Note({ step, pathname, count, onMove }: Props) {
 
 /** 보기만 하고 누르지는 못하게 할 차례. 여기서 다른 쪽으로 새면 차례가 끊긴다. */
 function isShownOnly(step: GuideView): boolean {
-  return step === 'written' || step === 'holding'
+  return step === 'written' || step === 'gain' || step === 'holding'
 }

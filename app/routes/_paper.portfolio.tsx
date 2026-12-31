@@ -104,7 +104,7 @@ function LiveProfit({ notebook, holdings }: { notebook: Notebook; holdings: Hold
   else if (dollars.length > drawn.length) subject = `많이 산 ${subject}`
 
   return (
-    <section className="live-profit">
+    <section className="live-profit" data-guide-target="gain">
       <h2>지금 수익률 (%)</h2>
       {/* 위젯의 숫자에는 %를 붙일 수 없어, 같은 모양으로 읽는 법을 보여 준다. */}
       <p className="profit-key">

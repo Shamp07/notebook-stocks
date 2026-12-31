@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { canPass, type Guide, parseGuide, stepOf } from './guide.ts'
+import { canPass, type Guide, parseGuide, stepOf, stepsFor } from './guide.ts'
 
 const on: Guide = { status: 'on', count: 0 }
-const place = { guide: on, pathname: '/market', count: 0, slipStep: 'chart' } as const
+const place = {
+  guide: on,
+  pathname: '/market',
+  count: 0,
+  slipStep: 'chart',
+  lookStep: 'gain',
+  hasChart: true,
+} as const
 
 void test('처음 온 사람에게만 따라 해 볼지 묻는다', () => {
   const guide: Guide = { status: 'new', count: 0 }
@@ -20,8 +27,18 @@ void test('종목을 고르고, 거래를 적고, 내 주식과 코드까지 간
   assert.equal(stepOf({ ...place, pathname }), 'chart')
   assert.equal(stepOf({ ...place, pathname, slipStep: 'reason' }), 'reason')
   assert.equal(stepOf({ ...place, pathname, count: 1 }), 'written')
-  assert.equal(stepOf({ ...place, pathname: '/portfolio', count: 1 }), 'holding')
+  const look = { ...place, pathname: '/portfolio', count: 1 }
+  assert.equal(stepOf(look), 'gain')
+  assert.equal(stepOf({ ...look, lookStep: 'since' }), 'since')
+  assert.equal(stepOf({ ...look, lookStep: 'holding' }), 'holding')
   assert.equal(stepOf({ ...place, pathname: '/settings', count: 1 }), 'code')
+})
+
+void test('국내 주식만 가졌으면 수익률 그래프의 차례를 건너뛴다', () => {
+  const look = { ...place, pathname: '/portfolio', count: 1, hasChart: false }
+  assert.equal(stepOf(look), 'holding')
+  assert.deepEqual([stepsFor(true).length, stepsFor(false).length], [10, 8])
+  assert.equal(stepsFor(false).includes('since'), false)
 })
 
 void test('이미 거래가 있는 사람이 다시 보면 새로 적을 때까지 기다리고, 넘어갈 수도 있다', () => {
