@@ -25,3 +25,6 @@ build
 *.njsproj
 *.sln
 *.sw?
+
+# Vercel이 빌드할 때 만드는 파일
+.vercel
