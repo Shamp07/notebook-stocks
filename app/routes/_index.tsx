@@ -8,6 +8,8 @@ export default function Cover() {
   const notebook = useNotebook()
   const navigate = useNavigate()
   const [name, setName] = useState(notebook.name)
+  // 이미 이름을 쓴 사람에게는 다시 묻지 않는다. 바꾸는 곳은 설정이다.
+  const [isNamed] = useState(notebook.name !== '')
   const [problem, setProblem] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const count = notebook.records.length
@@ -27,7 +29,7 @@ export default function Cover() {
 
   return (
     <main className="cover-page">
-      <form id="open-notebook" className="cover-intro" onSubmit={handleSubmit}>
+      <form className="cover-intro" onSubmit={handleSubmit}>
         <h1>
           주식, 공책에
           <br />
@@ -37,6 +39,28 @@ export default function Cover() {
           진짜 그래프를 보고, 가상의 돈으로 사고판 가격과 이유를 직접 적는 공책입니다. 적을수록 내가
           언제 잘하는지 보입니다.
         </p>
+        {!isNamed && (
+          <div className="cover-name">
+            <label id="cover-name-label" htmlFor="cover-name">
+              누구의 공책인가요?
+            </label>
+            <input
+              id="cover-name"
+              className="line-input written"
+              aria-labelledby="cover-name-label"
+              aria-describedby="cover-name-help"
+              value={name}
+              maxLength={NAME_MAX}
+              placeholder="이름이나 별명"
+              autoComplete="nickname"
+              enterKeyHint="go"
+              onChange={(event) => {
+                setName(event.target.value)
+              }}
+            />
+            <small id="cover-name-help">순위에 보여요. 비워 두고 나중에 써도 돼요.</small>
+          </div>
+        )}
         <button className="button" type="submit" disabled={isBusy}>
           {count > 0 ? '이어서 쓰기' : '공책 펴기'}
         </button>
@@ -58,18 +82,10 @@ export default function Cover() {
           <circle className="high" cx="266" cy="24" r="11" />
         </svg>
         <div className="cover-label">
-          <label>
+          {/* 왼쪽에 쓰는 이름이 그대로 적힌다. 여기를 눌러도 쓸 수 있다. */}
+          <label htmlFor="cover-name">
             <span>이름</span>
-            <input
-              form="open-notebook"
-              value={name}
-              maxLength={NAME_MAX}
-              placeholder="여기에 써 주세요"
-              autoComplete="nickname"
-              onChange={(event) => {
-                setName(event.target.value)
-              }}
-            />
+            <span className={`written ${name.length > 7 ? 'long' : ''}`}>{name}</span>
           </label>
           <p>
             <span>과목</span>

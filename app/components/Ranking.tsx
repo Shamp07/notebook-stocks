@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 
 import { readCode } from '../notebook/code'
 import { type Rank, readRanks, TOP } from '../notebook/ranking'
@@ -54,6 +55,11 @@ export function Ranking() {
             </li>
           ))}
         </ol>
+      )}
+      {!notebook.name && ranks?.some(({ id }) => id === mine) && (
+        <p>
+          순위에 올랐어요! <Link to="/settings">보여 줄 이름 쓰기</Link>
+        </p>
       )}
       {isImported && <p>내 공책에는 서버에 저장하기 전 기록이 있어 순위에 들어가지 않아요.</p>}
     </aside>

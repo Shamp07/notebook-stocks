@@ -221,6 +221,27 @@ shamp-badge {
   font-size: 1.125rem;
 }
 
+.cover-name {
+  display: grid;
+  max-width: 340px;
+  margin-bottom: 24px;
+}
+
+.cover-name label {
+  font-weight: 600;
+}
+
+.cover-name input:focus {
+  outline: 0;
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.cover-name small {
+  margin-top: 8px;
+  color: var(--pencil);
+  font-size: 0.875rem;
+}
+
 .cover-intro .button {
   min-height: 56px;
   padding-inline: 36px;
@@ -325,28 +346,24 @@ shamp-badge {
   font-size: 0.875rem;
 }
 
-.cover-label input,
 .cover-label .written {
   min-width: 0;
   height: 48px;
   padding: 0;
   border: 0;
   background: none;
+  overflow: hidden;
   font: 700 1.625rem/56px var(--written);
+  white-space: nowrap;
 }
 
-.cover-label input::placeholder {
-  color: var(--pencil);
-  font-size: 1.25rem;
+.cover-label .written.long {
+  font-size: 1.0625rem;
 }
 
-.cover-label input:focus {
-  outline: 0;
-}
-
-.cover-label label:focus-within {
-  border-bottom-color: var(--ink);
-  box-shadow: 0 2px 0 var(--ink);
+/* 이름을 쓰는 동안 표지의 이름 줄도 함께 짚어 준다. */
+.cover-page:has(#cover-name:focus) .cover-label label {
+  background: linear-gradient(transparent 45%, var(--marker) 45% 90%, transparent 90%);
 }
 
 /* 속지 */
