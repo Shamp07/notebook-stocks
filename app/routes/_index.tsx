@@ -2,7 +2,7 @@ import { type SyntheticEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { CoverGuide } from '../components/CoverGuide'
-import { pageMeta, SITE, SITE_NAME } from '../lib/seo'
+import { pageMeta, SHARE_IMAGE, SITE, SITE_NAME } from '../lib/seo'
 import { NAME_MAX } from '../notebook/records'
 import { openNotebook, useNotebook } from '../notebook/store'
 import type { Route } from './+types/_index'
@@ -15,6 +15,10 @@ export const meta: Route.MetaFunction = () => [
     title: `${SITE_NAME} - 그래프 보고 직접 적는 주식 모의투자`,
     description,
     path: '/',
+    share: {
+      title: '공책 주식, 무료 주식 모의투자',
+      description: '진짜 그래프를 보고 가상의 돈으로 사고팔아 보세요. 회원가입 없이 무료예요.',
+    },
   }),
   {
     'script:ld+json': {
@@ -26,7 +30,7 @@ export const meta: Route.MetaFunction = () => [
           name: SITE_NAME,
           url: `${SITE}/`,
           description,
-          image: `${SITE}/og.jpg`,
+          image: SHARE_IMAGE,
           applicationCategory: 'FinanceApplication',
           operatingSystem: 'Web',
           inLanguage: 'ko',
