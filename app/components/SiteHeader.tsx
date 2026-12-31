@@ -9,7 +9,7 @@ export function SiteHeader() {
         <img src={stockIcon} alt="" width="36" height="36" />
         공책 주식
       </Link>
-      <shamp-badge project="notebook-stocks" compact />
+      <shamp-badge project="notebook-stocks" />
     </header>
   )
 }

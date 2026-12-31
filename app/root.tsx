@@ -44,7 +44,7 @@ export function Layout({ children }: Props) {
         <script dangerouslySetInnerHTML={{ __html: HIDE_BLANK }} />
         <Meta />
         <Links />
-        <script type="module" src="/badge/shamp-badge.js" />
+        <script type="module" async src="https://shamp.kr/badge/shamp-badge.js" />
       </head>
       <body>
         {children}

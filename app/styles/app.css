@@ -197,8 +197,7 @@ fieldset {
 }
 
 shamp-badge {
-  --shamp-badge-ink: var(--ink);
-  --shamp-badge-surface: var(--sheet);
+  --shamp-badge-primary: var(--ink);
   min-height: 36px;
 }
 
