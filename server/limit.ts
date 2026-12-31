@@ -46,7 +46,7 @@ const QUOTA = 'quota'
 /** 한 주소에서 하루에 만들 수 있는 공책. 학교나 회사는 여럿이 한 주소를 쓰므로 넉넉히 둔다. */
 export const DAY_EACH = 30
 /** 모두 합쳐 하루에 만들 수 있는 공책 */
-export const DAY_TOTAL = 500
+export const DAY_TOTAL = 2000
 
 interface Quota {
   day: string

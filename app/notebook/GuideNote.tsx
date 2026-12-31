@@ -146,6 +146,8 @@ function contentOf(step: GuideView, pathname: string, isKnown: boolean): Content
 const EDGE = 12
 const RING = 8
 const GAP = 14
+/** 표에서 첫 숫자가 나오기 전까지의 높이. 여기까지는 쪽지로 가려도 된다. */
+const TABLE_HEAD = 86
 
 /** 문서 왼쪽 위에서 잰 자리. 문서와 함께 움직이므로 화면을 넘겨도 다시 재지 않는다. */
 interface Spot {
@@ -184,8 +186,9 @@ function measure(step: GuideView, note: HTMLElement): Spot | null {
   // 종목 목록은 길어서 위에, 나머지는 바로 아래에 붙인다.
   let noteTop = bottom + GAP
   if (step === 'stock') noteTop = Math.max(top - GAP - note.offsetHeight, EDGE)
-  // 좁은 화면에서는 적는 칸과 표 사이가 넓다. 그 사이에 넣어 둘 다 보이게 한다.
-  if (chart && chart.top - own.bottom >= note.offsetHeight + GAP) {
+  // 좁은 화면에서는 적는 칸이 표보다 한참 위에 있다. 그 사이에 넣어 칸과 숫자가 모두 보이게 한다.
+  const isBetween = chart && chart.top + TABLE_HEAD - own.bottom >= note.offsetHeight + GAP
+  if (isBetween) {
     noteTop = Math.round(own.bottom - page.top + GAP)
   }
   const noteLeft = Math.max(Math.min(left, page.width - note.offsetWidth - EDGE), EDGE)
@@ -276,6 +279,7 @@ function Note({ step, pathname, count, hasChart, isKnown, onMove }: Props) {
   // 그래프나 글씨가 늦게 불려 와 자리가 밀려도 따라가도록, 떠 있는 동안 계속 잰다.
   useEffect(() => {
     let frame = 0
+    let again = 0
     let last = ''
     const follow = () => {
       frame = requestAnimationFrame(follow)
@@ -284,13 +288,19 @@ function Note({ step, pathname, count, hasChart, isKnown, onMove }: Props) {
       const text = JSON.stringify(next)
       if (text === last) return
       // 종목 목록은 스스로 넘겨 보므로, 그래프가 불려 와 길이가 바뀌어도 되돌리지 않는다.
-      if (next && (step !== 'stock' || last === '' || last === 'null')) reveal(step, next)
+      if (next && (step !== 'stock' || last === '' || last === 'null')) {
+        reveal(step, next)
+        // 넘기는 도중에 화면이 바뀌면 멈춰 버린다. 다 넘겼을 때쯤 한 번 더 맞춘다.
+        clearTimeout(again)
+        again = window.setTimeout(reveal, 700, step, next)
+      }
       last = text
       setSpot(next)
     }
     follow()
     return () => {
       cancelAnimationFrame(frame)
+      clearTimeout(again)
     }
   }, [step])
 
