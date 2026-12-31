@@ -36,6 +36,8 @@ export function Layout({ children }: Props) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="theme-color" content="#dedede" />
+        {/* 네이버 서치어드바이저의 소유 확인. 지우면 확인이 풀린다. */}
+        <meta name="naver-site-verification" content="4453ac38c58b0671259196db8045306cc9eae0bb" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
