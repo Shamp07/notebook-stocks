@@ -78,7 +78,9 @@ function Stock({ symbol }: { symbol: string }) {
       </h1>
 
       <div className="stock-body with-slip">
-        <StockChart symbol={symbol} name={name} />
+        <div data-guide-target="chart">
+          <StockChart symbol={symbol} name={name} />
+        </div>
         <RecordSlip
           key={`${symbol} ${side} ${String(editing?.id)}`}
           notebook={notebook}

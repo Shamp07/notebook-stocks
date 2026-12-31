@@ -646,6 +646,71 @@ shamp-badge {
   }
 }
 
+/* 따라 하기: 처음 온 사람 곁에 붙어 다니는 쪽지 */
+
+.guide-note {
+  position: fixed;
+  z-index: 16;
+  bottom: 24px;
+  left: 24px;
+  width: 320px;
+  padding: 18px 20px 12px;
+  background: #fff3a8;
+  box-shadow: 0 8px 24px rgb(30 30 30 / 28%);
+}
+
+.guide-note h2 + p {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+}
+
+.guide-count {
+  float: right;
+  margin-left: 12px;
+  font: 700 1.25rem/1.3 var(--written);
+}
+
+.guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  margin-top: 8px;
+}
+
+/* 하나뿐이어도 오른쪽에 둔다. */
+.guide-actions .button {
+  margin-left: auto;
+  min-height: 44px;
+  padding-block: 8px;
+}
+
+/* 쪽지가 떠 있는 동안에는 맨 아래까지 넘겨도 가려지는 것이 없게 한다. */
+html[data-guide] body {
+  padding-bottom: 240px;
+}
+
+/* 짚은 곳으로 넘길 때 쪽지에 가리지 않을 만큼 띄운다. */
+[data-guide-target] {
+  scroll-margin: 24px 0 270px;
+}
+
+/* 이유 아래의 적기 버튼까지 보이게 한다. */
+[data-guide-target='reason'] {
+  scroll-margin-bottom: 420px;
+}
+
+[data-guide='chart'] [data-guide-target='chart'],
+[data-guide='price'] [data-guide-target='price'],
+[data-guide='amount'] [data-guide-target='amount'],
+[data-guide='reason'] [data-guide-target='reason'],
+[data-guide='holding'] [data-guide-target='holding'],
+[data-guide='code'] [data-guide-target='code'] {
+  outline: 4px solid var(--marker);
+  outline-offset: 6px;
+}
+
 /* 색인 견출지 */
 
 .tabs {
@@ -1848,6 +1913,14 @@ dialog form {
 
   .ranking {
     margin: 28px 16px 32px;
+  }
+
+  .guide-note {
+    right: 12px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    left: 12px;
+    width: auto;
+    padding: 14px 16px 6px;
   }
 
   .sheet::before {

@@ -142,17 +142,19 @@ export default function Portfolio() {
         </div>
       ) : (
         <>
-          <h2>가지고 있는 주식</h2>
-          <ul className="holdings">
-            {holdings.map((holding) => (
-              <HoldingItem
-                key={holding.symbol}
-                notebook={notebook}
-                holding={holding}
-                value={valueOf(notebook, holding, dollar)}
-              />
-            ))}
-          </ul>
+          <section data-guide-target="holding">
+            <h2>가지고 있는 주식</h2>
+            <ul className="holdings">
+              {holdings.map((holding) => (
+                <HoldingItem
+                  key={holding.symbol}
+                  notebook={notebook}
+                  holding={holding}
+                  value={valueOf(notebook, holding, dollar)}
+                />
+              ))}
+            </ul>
+          </section>
           <p className="footnote">
             시세를 자동으로 가져오지 않습니다. 그래프에서 본 지금 가격을 적으면 그 가격으로 다시
             계산합니다. 미국 주식의 손익에는 환율이 오르내린 만큼도 들어갑니다.

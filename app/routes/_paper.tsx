@@ -5,6 +5,7 @@ import { InfoTip } from '../components/InfoTip'
 import { Ranking } from '../components/Ranking'
 import { formatDate, formatMoney, formatWon } from '../lib/format'
 import { formatRate, useRate } from '../notebook/exchange'
+import { GuideNote } from '../notebook/GuideNote'
 import { readLedger } from '../notebook/records'
 import { refresh, useNotebook } from '../notebook/store'
 
@@ -88,6 +89,7 @@ export default function Paper() {
         </main>
       </div>
       <Ranking />
+      <GuideNote />
     </div>
   )
 }

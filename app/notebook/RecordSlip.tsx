@@ -231,7 +231,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
             ))}
           </fieldset>
 
-          <div className="field">
+          <div className="field" data-guide-target="price">
             <div className="tip-row">
               <label htmlFor="price">1주에 얼마 ({isUsd ? '달러' : '원'})</label>
               <InfoTip label="현재가를 어디서 보는지">
@@ -278,7 +278,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
             )}
           </div>
 
-          <div className="field">
+          <div className="field" data-guide-target="amount">
             <label htmlFor="amount">얼마어치 (원)</label>
             <input
               id="amount"
@@ -364,7 +364,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
         </>
       )}
 
-      <fieldset className="field">
+      <fieldset className="field" data-guide-target="reason">
         <legend>왜 {side === 'buy' ? '샀나요' : '팔았나요'}?</legend>
         <div className="choices reasons">
           {reasons[editing && isMemoOnly ? editing.side : side].map((label) => (

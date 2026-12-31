@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { CoverGuide } from '../components/CoverGuide'
 import { pageMeta, SHARE_IMAGE, SITE, SITE_NAME } from '../lib/seo'
+import { startGuideIfNew } from '../notebook/guide'
 import { NAME_MAX } from '../notebook/records'
 import { openNotebook, useNotebook } from '../notebook/store'
 import type { Route } from './+types/_index'
@@ -59,7 +60,10 @@ export default function Cover() {
     const reply = await openNotebook(name.trim())
     setIsBusy(false)
     if ('problem' in reply) setProblem(reply.problem)
-    else void navigate('/market')
+    else {
+      startGuideIfNew(reply.notebook.records.length)
+      void navigate('/market')
+    }
   }
 
   const handleSubmit = (event: SyntheticEvent) => {

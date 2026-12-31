@@ -29,6 +29,12 @@ https://stocks.shamp.kr
 
 `:id`는 `KRX-005930`, `NASDAQ-AAPL`처럼 시장과 종목 코드를 이은 것입니다.
 
+### 따라 하기
+
+처음 온 사람에게는 쪽지가 붙어 다니며 종목 고르기, 가격과 이유 적기, 팔기, 코드 챙기기를 차례대로 알려 줍니다. 지어낸 거래를 보여 주는 대신 자기 공책에 첫 거래를 직접 적습니다. 적지 않고 넘어가거나 그만 볼 수 있고, 설정에서 다시 볼 수 있습니다.
+
+차례는 `app/notebook/guide.ts`, 글은 `app/notebook/GuideNote.tsx`에 있습니다. 짚어 줄 곳에는 `data-guide-target`을 붙입니다.
+
 ### 공책 코드
 
 회원가입 대신 공책마다 `K7M2QX-ABCD-EFGH-JKMN-PQRS` 같은 코드를 줍니다.
