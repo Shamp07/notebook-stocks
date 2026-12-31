@@ -22,6 +22,7 @@ export type Action =
   | { type: 'memo'; id: number; reason: string; memo: string }
   | { type: 'erase'; id: number }
   | { type: 'price'; symbol: string; price: number }
+  | { type: 'glance'; percent: number }
   | { type: 'add'; stock: Stock }
   | { type: 'rename'; name: string }
   | { type: 'reset' }
@@ -31,6 +32,7 @@ export type Result = { notebook: Notebook } | { problem: string }
 const REASON_MAX = 40
 const STOCK_NAME_MAX = 20
 const ADDED_MAX = 100
+const PERCENT_MAX = 1_000_000
 
 /** 화면을 보는 사이에 환율이 바뀌었을 때. 화면은 새 환율을 받아 다시 계산한다. */
 export const RATE_CHANGED = '환율이 새로 바뀌었어요. 금액을 다시 보고 한 번 더 적어 주세요.'
@@ -62,6 +64,11 @@ function readTrade(value: unknown) {
   } as const
 }
 
+/** 미국 주식의 거래가 바뀌면 전에 적은 합친 수익률은 맞지 않는다. */
+function forget(notebook: Notebook, symbol: string): Notebook {
+  return currencyOf(symbol) === 'USD' ? { ...notebook, glance: null } : notebook
+}
+
 interface Context {
   /** 서버의 지금 시각 */
   now: string
@@ -86,7 +93,7 @@ export function applyAction(notebook: Notebook, action: unknown, { now, rate }: 
       return { problem: RATE_CHANGED }
     }
     const next = addRecord(notebook, { ...trade, symbol, rate: shown, at: now })
-    return next ? { notebook: next } : mismatch
+    return next ? { notebook: forget(next, symbol) } : mismatch
   }
 
   if (action.type === 'change' || action.type === 'memo' || action.type === 'erase') {
@@ -105,7 +112,16 @@ export function applyAction(notebook: Notebook, action: unknown, { now, rate }: 
     const next = trade
       ? changeRecord(notebook, old.id, trade, now)
       : eraseRecord(notebook, old.id, now)
-    return next ? { notebook: next } : mismatch
+    return next ? { notebook: forget(next, old.symbol) } : mismatch
+  }
+
+  if (action.type === 'glance') {
+    const { percent } = action
+    if (typeof percent !== 'number' || !(percent > -100 && percent <= PERCENT_MAX)) return wrong
+    if (!readLedger(notebook).holdings.some(({ symbol }) => currencyOf(symbol) === 'USD')) {
+      return { problem: '가지고 있는 미국 주식이 없어요.' }
+    }
+    return { notebook: { ...notebook, glance: { percent, at: now } } }
   }
 
   if (action.type === 'price') {

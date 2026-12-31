@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Change } from '../components/Change'
@@ -17,8 +17,9 @@ import {
 } from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
 import { TradeText } from '../notebook/TradeText'
-import { nameOf, nowText, send, useAccount, useNotebook } from '../notebook/store'
+import { nameOf, send, useAccount, useNotebook } from '../notebook/store'
 import { hiddenMeta } from '../lib/seo'
+import { useNow } from '../notebook/useNow'
 import type { Route } from './+types/_paper.journal'
 
 export const meta: Route.MetaFunction = () => hiddenMeta('매매 일지')
@@ -60,20 +61,6 @@ function Result({ notebook, record, closings, dollar }: ResultProps) {
       )}
     </>
   )
-}
-
-/** 화면을 켜 둔 채 시간이 지나도 잠긴 것이 보이도록 하는 지금 시각 */
-function useNow(): string {
-  const [now, setNow] = useState(nowText)
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(nowText())
-    }, 10_000)
-    return () => {
-      clearInterval(timer)
-    }
-  }, [])
-  return now
 }
 
 export default function Journal() {

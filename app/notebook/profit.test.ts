@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { gainOf, profitFormula, readBrought } from './profit.ts'
+import { gainOf, isStale, profitFormula, readBrought, standingOf } from './profit.ts'
 import { addRecord, createNotebook, type Draft, type Holding, readLedger } from './records.ts'
 
 const apple = 'NASDAQ:AAPL'
@@ -97,4 +97,29 @@ void test('가져온 가격은 5분 동안만 쓴다', () => {
   assert.equal(readBrought(state, 1000 + 300_000), null)
   assert.equal(readBrought(null, 0), null)
   assert.equal(readBrought({ price: '210', checkedAt: 0 }, 0), null)
+})
+
+void test('적은 수익률로 산 돈보다 얼마나 늘었는지 계산한다', () => {
+  const holdings = hold(
+    { quantity: 3 },
+    { symbol: 'KRX:005930', price: 50_000, rate: 1, quantity: 10 },
+  )
+  const base = { ...createNotebook(), prices: {} }
+  assert.equal(standingOf(base, holdings, 1300).basis, 'unknown')
+
+  const glance = { percent: -1.43, at: '2027-01-04T11:00:00' }
+  const seen = standingOf({ ...base, glance }, holdings, 1300)
+  // 78만 원어치 미국 주식만 1.43% 줄고, 국내 주식은 산 그대로
+  assert.deepEqual([seen.basis, seen.value - seen.cost], ['glance', -11_154])
+
+  // 뒤에 종목마다 가격을 확인했으면 그것을 쓴다.
+  const prices = { [apple]: { price: 220, at: '2027-01-04T11:00:01' } }
+  const checked = standingOf({ ...base, glance, prices }, holdings, 1300)
+  assert.deepEqual([checked.basis, checked.value - checked.cost], ['price', 78_000])
+  assert.equal(standingOf(base, holdings.slice(1), 1300).basis, 'none')
+})
+
+void test('적은 수익률은 15분이 지나면 갱신할 때가 된다', () => {
+  assert.equal(isStale('2027-01-04T11:00:00', '2027-01-04T11:14:59'), false)
+  assert.equal(isStale('2027-01-04T11:00:00', '2027-01-04T11:15:00'), true)
 })

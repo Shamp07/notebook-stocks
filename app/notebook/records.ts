@@ -47,6 +47,12 @@ export interface PriceNote {
   at: string
 }
 
+/** 가진 미국 주식을 합친 수익률 그래프에서 보고 적은 숫자 */
+export interface Glance {
+  percent: number
+  at: string
+}
+
 export interface Notebook {
   version: 2
   name: string
@@ -55,6 +61,8 @@ export interface Notebook {
   records: TradeRecord[]
   /** 내 주식에서 그래프를 보고 확인한 지금 가격 */
   prices: Record<string, PriceNote>
+  /** 미국 주식을 사거나 팔면 산 돈이 달라지므로 지운다. */
+  glance: Glance | null
   /** 직접 추가한 종목 */
   added: Stock[]
 }
@@ -94,7 +102,15 @@ export interface Ledger {
 }
 
 export function createNotebook(): Notebook {
-  return { version: 2, name: '', start: START_CASH, records: [], prices: {}, added: [] }
+  return {
+    version: 2,
+    name: '',
+    start: START_CASH,
+    records: [],
+    prices: {},
+    glance: null,
+    added: [],
+  }
 }
 
 /** 가격은 센트까지 맞춘다. */
@@ -340,6 +356,13 @@ function readPrices(value: unknown): Record<string, PriceNote> {
   return prices
 }
 
+function readGlance(value: unknown): Glance | null {
+  if (!isObject(value) || typeof value.percent !== 'number' || typeof value.at !== 'string') {
+    return null
+  }
+  return { percent: value.percent, at: value.at }
+}
+
 /** 첫 버전의 공책을 원 지갑 하나로 옮긴다. 가지고 있던 달러도 원으로 바꿔 더한다. */
 function upgrade(value: unknown): unknown {
   if (!isObject(value) || value.version !== 1 || !Array.isArray(value.records)) return value
@@ -370,7 +393,9 @@ export function parseNotebook(text: string | null): Notebook | null {
       value.added.every(isStock)
     ) {
       const { name, start, records, added } = value
-      return { version: 2, name, start, records, prices: readPrices(value.prices), added }
+      const prices = readPrices(value.prices)
+      const glance = readGlance(value.glance)
+      return { version: 2, name, start, records, prices, glance, added }
     }
   } catch {
     // 깨진 기록은 없는 것으로 본다.

@@ -1246,6 +1246,66 @@ body:has(.guide-shade) {
   margin-bottom: 0;
 }
 
+/* 처음보다: 그래프에서 본 숫자를 적으면 손익이 나온다 */
+
+.since-bought dt {
+  flex: none;
+  align-self: flex-start;
+  min-height: 34px;
+}
+
+.since-bought dd p {
+  color: var(--pencil);
+  font: 400 0.875rem/1.5 var(--printed);
+}
+
+.since-bought dd p button {
+  margin-left: 10px;
+  white-space: nowrap;
+}
+
+.refresh {
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: linear-gradient(transparent 22%, var(--marker) 22% 78%, transparent 78%);
+  font-weight: 600;
+}
+
+.glance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 8px;
+}
+
+.glance > button:first-child {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1.5px solid currentcolor;
+  border-radius: 4px;
+  background: none;
+  font: 700 1.75rem/1 var(--written);
+}
+
+.glance .line-input {
+  width: 72px;
+}
+
+.glance .text-button {
+  font: 600 1rem/1 var(--printed);
+}
+
+.glance .text-button:disabled {
+  color: #6f7277;
+}
+
+.glance p {
+  flex-basis: 100%;
+}
+
 .totals-note {
   margin: 8px 0 32px;
   color: var(--pencil);

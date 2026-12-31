@@ -6,40 +6,27 @@ import { PenCircle } from '../components/PenCircle'
 import { formatMoney, formatShares, formatSignedWon, formatTime, formatWon } from '../lib/format'
 import { useRate } from '../notebook/exchange'
 import { PriceCheck } from '../notebook/PriceCheck'
-import { FORMULA_MAX } from '../notebook/profit'
-import {
-  type Holding,
-  lastPriceOf,
-  type Notebook,
-  readLedger,
-  toMoney,
-  wonOf,
-} from '../notebook/records'
+import { drawnOf, standingOf, valueOf } from '../notebook/profit'
+import { type Holding, lastPriceOf, type Notebook, readLedger, toMoney } from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
 import { nameOf, useNotebook } from '../notebook/store'
+import { SinceBought } from '../notebook/SinceBought'
 import { ProfitChart } from '../notebook/TradingViewChart'
 import { hiddenMeta } from '../lib/seo'
 import type { Route } from './+types/_paper.portfolio'
 
 export const meta: Route.MetaFunction = () => hiddenMeta('내 주식')
 
-/** 마지막에 적거나 확인한 가격과 지금 환율로 본 원 가치 */
-function valueOf(notebook: Notebook, holding: Holding, dollar: number | undefined): number {
-  const { symbol, quantity, cost } = holding
-  const last = lastPriceOf(notebook, symbol)
-  if (!last) return cost
-  const rate = currencyOf(symbol) === 'USD' ? (dollar ?? holding.rate) : 1
-  return wonOf({ price: last.price, rate, quantity })
-}
-
 interface ItemProps {
   notebook: Notebook
   holding: Holding
   value: number
+  /** 이 종목 하나만의 수익률을 적은 때. 여럿을 합친 것이면 없음 */
+  glancedAt: string | null
   onCheck: () => void
 }
 
-function HoldingItem({ notebook, holding, value, onCheck }: ItemProps) {
+function HoldingItem({ notebook, holding, value, glancedAt, onCheck }: ItemProps) {
   const { symbol, quantity, cost, average } = holding
   const currency = currencyOf(symbol)
   const name = nameOf(notebook, symbol)
@@ -60,7 +47,12 @@ function HoldingItem({ notebook, holding, value, onCheck }: ItemProps) {
         </p>
       </div>
       <div>
-        {last && isKnown ? (
+        {glancedAt ? (
+          <>
+            <Change amount={formatSignedWon(value - cost)} ratio={value / cost - 1} />
+            <p>{formatTime(glancedAt.slice(0, 16))}에 적은 수익률 기준</p>
+          </>
+        ) : last && isKnown ? (
           <>
             <Change amount={formatSignedWon(value - cost)} ratio={value / cost - 1} />
             <p>
@@ -103,7 +95,7 @@ function HoldingItem({ notebook, holding, value, onCheck }: ItemProps) {
 function LiveProfit({ notebook, holdings }: { notebook: Notebook; holdings: Holding[] }) {
   const today = useRate()
   const dollars = holdings.filter(({ symbol }) => currencyOf(symbol) === 'USD')
-  const drawn = dollars.toSorted((a, b) => b.cost - a.cost).slice(0, FORMULA_MAX)
+  const drawn = drawnOf(holdings)
   const [first] = drawn
   if (!first) return null
 
@@ -150,10 +142,12 @@ export default function Portfolio() {
   const dollar = useRate()?.won
   const profit = closings.reduce((sum, closing) => sum + closing.profit, 0)
   const sold = closings.reduce((sum, closing) => sum + closing.cost, 0)
-  const stocks = holdings.reduce((sum, item) => sum + valueOf(notebook, item, dollar), 0)
-  const total = cash + stocks
-  /** 얼마나 올랐는지 보려고 고른 종목 */
-  const [checking, setChecking] = useState<string | null>(null)
+  const standing = standingOf(notebook, holdings, dollar)
+  const [only, second] = drawnOf(holdings)
+  const glanced = standing.percent !== null && !second ? only : undefined
+  const domestic = holdings.filter(({ symbol }) => currencyOf(symbol) === 'KRW')
+  /** 얼마나 올랐는지 볼 종목들과, 그중 처음 볼 것 */
+  const [checking, setChecking] = useState<{ list: Holding[]; first: string } | null>(null)
 
   return (
     <>
@@ -162,17 +156,9 @@ export default function Portfolio() {
       <dl className="form-lines totals">
         <div>
           <dt>모두 합치면</dt>
-          <dd>{formatWon(total)}</dd>
+          <dd>{formatWon(cash + standing.value)}</dd>
         </div>
-        <div>
-          <dt>처음보다</dt>
-          <dd>
-            <Change
-              amount={formatSignedWon(total - notebook.start)}
-              ratio={total / notebook.start - 1}
-            />
-          </dd>
-        </div>
+        <SinceBought standing={standing} isMixed={only !== undefined && domestic.length > 0} />
         <div>
           <dt>지갑</dt>
           <dd>{formatWon(cash)}</dd>
@@ -184,20 +170,18 @@ export default function Portfolio() {
           </dd>
         </div>
       </dl>
-      {holdings.length > 0 && (
+      {domestic[0] && (
         <p className="totals-note">
-          가진 주식은 마지막에 확인한 가격과 지금 환율로 계산했어요.{' '}
-          {holdings.length > 1 && (
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => {
-                setChecking(holdings[0]?.symbol ?? null)
-              }}
-            >
-              지금 가격으로 모두 맞추기
-            </button>
-          )}
+          국내 주식은 마지막에 확인한 가격으로 계산했어요.{' '}
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => {
+              if (domestic[0]) setChecking({ list: domestic, first: domestic[0].symbol })
+            }}
+          >
+            국내 주식 가격 맞추기
+          </button>
         </p>
       )}
 
@@ -219,9 +203,14 @@ export default function Portfolio() {
                   key={holding.symbol}
                   notebook={notebook}
                   holding={holding}
-                  value={valueOf(notebook, holding, dollar)}
+                  value={
+                    holding === glanced && standing.percent !== null
+                      ? Math.round(holding.cost * (1 + standing.percent / 100))
+                      : valueOf(notebook, holding, dollar)
+                  }
+                  glancedAt={holding === glanced ? standing.at : null}
                   onCheck={() => {
-                    setChecking(holding.symbol)
+                    setChecking({ list: holdings, first: holding.symbol })
                   }}
                 />
               ))}
@@ -230,8 +219,10 @@ export default function Portfolio() {
           {checking && (
             <PriceCheck
               notebook={notebook}
-              holdings={holdings}
-              first={checking}
+              holdings={holdings.filter(({ symbol }) =>
+                checking.list.some((one) => one.symbol === symbol),
+              )}
+              first={checking.first}
               onClose={() => {
                 setChecking(null)
               }}

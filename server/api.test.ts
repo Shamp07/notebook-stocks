@@ -152,6 +152,21 @@ void test('확인한 가격은 가진 주식에만 적고, 순위와 뉴스는 �
   assert.deepEqual((await news(code)).articles, [])
 })
 
+void test('적은 수익률은 미국 주식이 있을 때만 받고, 미국 주식을 거래하면 지운다', async () => {
+  const { call, act } = setUp()
+  const { code } = await call('POST', '', {})
+  const glance = (percent: unknown) => call('PATCH', code, { type: 'glance', percent })
+  await act(code, trade('buy', 70_000))
+  assert.equal((await glance(-1.43)).status, 409)
+  const apple = { symbol: 'NASDAQ:AAPL', side: 'buy', price: 200, rate: 1300, quantity: 1 } as const
+  const buy = { type: 'write', draft: { ...apple, reason: '', memo: '' } } as const
+  await act(code, buy)
+  for (const percent of [-100, null, '1', 1e9]) assert.equal((await glance(percent)).status, 409)
+  assert.equal((await glance(-1.43)).notebook.glance?.percent, -1.43)
+  assert.equal((await act(code, trade('buy', 70_000))).notebook.glance?.percent, -1.43)
+  assert.equal((await act(code, buy)).notebook.glance, null)
+})
+
 void test('이익이 큰 다섯 명만 순위에 보이고, 되돌리면 빠진다', async () => {
   const { call, act, ranks } = setUp()
   const codes: string[] = []
