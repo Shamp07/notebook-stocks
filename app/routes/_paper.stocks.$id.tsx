@@ -1,28 +1,60 @@
-import { data, Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 
+import { LostPage } from '../components/LostPage'
 import { Change } from '../components/Change'
 import { formatMoney, formatShares, formatSignedWon, formatTime, formatWon } from '../lib/format'
+import { hiddenMeta, pageMeta, SITE } from '../lib/seo'
+import { useIsHydrated } from '../lib/useIsHydrated'
 import { useRate } from '../notebook/exchange'
 import { lastPriceOf, readLedger, sortRecords, wonOf } from '../notebook/records'
 import { RecordSlip } from '../notebook/RecordSlip'
-import { codeOf, currencyOf, symbolFromPath } from '../notebook/stocks'
+import { codeOf, currencyOf, defaultStocks, pathOf, symbolFromPath } from '../notebook/stocks'
 import { TradeText } from '../notebook/TradeText'
 import { nameOf, useNotebook } from '../notebook/store'
 import { StockChart } from '../notebook/StockChart'
 import type { Route } from './+types/_paper.stocks.$id'
 
-export function clientLoader({ params }: Route.ClientLoaderArgs) {
+const isDefault = (symbol: string): boolean =>
+  defaultStocks.some((stock) => stock.symbol === symbol)
+
+export const meta: Route.MetaFunction = ({ params }) => {
   const symbol = symbolFromPath(params.id)
-  // eslint-disable-next-line typescript/only-throw-error -- React Router가 404 화면을 띄우는 방식
-  if (!symbol) throw data(null, { status: 404 })
-  return { symbol }
+  const stock = defaultStocks.find((one) => one.symbol === symbol)
+  // 직접 추가한 종목은 그 사람이 부르는 이름을 화면에서 제목으로 쓴다.
+  if (!stock) return hiddenMeta(symbol ? undefined : '없는 쪽')
+
+  const path = pathOf(stock.symbol)
+  const label = `${stock.name}(${codeOf(stock.symbol)})`
+  return [
+    ...pageMeta({
+      title: `${label} 모의투자 - 공책 주식`,
+      description: `${label} 주식을 가상의 돈으로 사고파는 연습을 해 보세요. 실제 그래프를 보고 산 가격과 이유를 적으면 수량과 손익을 계산해 줍니다. 회원가입 없이 무료입니다.`,
+      path,
+    }),
+    {
+      'script:ld+json': {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: '종목', item: `${SITE}/market` },
+          { '@type': 'ListItem', position: 2, name: stock.name, item: `${SITE}${path}` },
+        ],
+      },
+    },
+  ]
 }
 
-export default function StockPage({ loaderData }: Route.ComponentProps) {
-  const { symbol } = loaderData
+export default function StockPage({ params }: Route.ComponentProps) {
+  const symbol = symbolFromPath(params.id)
+  return symbol ? <Stock symbol={symbol} /> : <LostPage isMissing />
+}
+
+function Stock({ symbol }: { symbol: string }) {
   const notebook = useNotebook()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const isHydrated = useIsHydrated()
+  const [search] = useSearchParams()
+  const params = isHydrated ? search : new URLSearchParams()
 
   const name = nameOf(notebook, symbol)
   const currency = currencyOf(symbol)
@@ -37,7 +69,7 @@ export default function StockPage({ loaderData }: Route.ComponentProps) {
 
   return (
     <>
-      <title>{`${name} - 공책 주식`}</title>
+      {!isDefault(symbol) && <title>{`${name} - 공책 주식`}</title>}
       <Link className="back" to="/market">
         ← 종목
       </Link>

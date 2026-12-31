@@ -83,6 +83,14 @@ Vercel 함수(`api/`)가 DynamoDB 표 하나에 저장합니다. 표는 파티�
 
 지어낸 회사와 시세로 하루씩 넘기며 연습하는 예전 버전입니다. 공책과 다른 저장 키(`notebook-stocks`)를 쓰므로 서로 영향을 주지 않습니다.
 
+### 검색
+
+- **HTML:** 검색에 나올 쪽은 빌드할 때 HTML로 만듭니다. 목록은 `app/lib/seo.ts`의 `publicPaths`이고, `sitemap.xml`도 여기서 만들어집니다.
+- **제목과 설명:** 검색에 나올 쪽은 `pageMeta`, 사람마다 다른 쪽은 `hiddenMeta`(검색 제외)를 씁니다.
+- **새 주소:** 미리 만들지 않는 쪽을 더하면 `vercel.json`의 `rewrites`에도 적습니다. 적지 않은 주소에는 404로 답합니다.
+- **화면:** 미리 만드는 쪽에서는 첫 그림에 브라우저 저장소, 지금 시각, 주소의 `?` 뒤를 쓰지 않습니다.
+- **공유 그림:** `public/og.jpg`는 1200×630입니다.
+
 ## 디자인 규칙
 
 - **종이:** 모든 화면의 바탕은 `public/textured-paper.jpg`의 종이 질감입니다.
@@ -108,7 +116,7 @@ pnpm dev
 | `pnpm build`     | 프로덕션 빌드 (`build/client`에 생성)   |
 | `pnpm preview`   | 빌드 결과 미리보기                      |
 
-React 19, React Router 8(SPA), Vite 8, TypeScript 7을 씁니다.
+React 19, React Router 8(SPA, 일부 쪽은 미리 만든 HTML), Vite 8, TypeScript 7을 씁니다.
 
 ```text
 api/              Vercel 함수 (`/api/notebook`, `/api/ranking`, `/api/news`, `/api/check`)

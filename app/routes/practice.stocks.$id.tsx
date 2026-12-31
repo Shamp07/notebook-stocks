@@ -7,6 +7,7 @@ import { type ChartNote, PenChart } from '../practice/PenChart'
 import { changeOn, findStock, HISTORY_DAYS, pricesUntil, readLedger } from '../practice/engine'
 import { formatNumber, formatPercent, formatSignedWon, formatWon } from '../lib/format'
 import { useNotebook } from '../practice/store'
+import { hiddenMeta } from '../lib/seo'
 import type { Route } from './+types/practice.stocks.$id'
 
 export function clientLoader({ params }: Route.ClientLoaderArgs) {
@@ -16,9 +17,8 @@ export function clientLoader({ params }: Route.ClientLoaderArgs) {
   return { stock }
 }
 
-export const meta: Route.MetaFunction = ({ params }) => [
-  { title: `${findStock(params.id)?.name ?? '없는 종목'} - 연습장 - 공책 주식` },
-]
+export const meta: Route.MetaFunction = ({ params }) =>
+  hiddenMeta(`${findStock(params.id)?.name ?? '없는 종목'} - 연습장`)
 
 const ranges = [
   { label: '2주', days: 10 },

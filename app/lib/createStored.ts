@@ -5,10 +5,12 @@ interface Options<T> {
   /** 저장된 글을 읽는다. 없거나 읽을 수 없으면 null. */
   parse: (text: string | null) => T | null
   create: () => T
+  /** 빌드할 때 만드는 HTML에 넣을 값. 언제나 같아야 한다. */
+  initial: T
 }
 
 /** localStorage에 저장하고 탭끼리 맞추는 상태 */
-export function createStored<T>({ key, parse, create }: Options<T>) {
+export function createStored<T>({ key, parse, create, initial }: Options<T>) {
   let current: T | null = null
   const listeners = new Set<() => void>()
 
@@ -61,5 +63,5 @@ export function createStored<T>({ key, parse, create }: Options<T>) {
     }
   }
 
-  return { useStored: () => useSyncExternalStore(subscribe, read), read, update }
+  return { useStored: () => useSyncExternalStore(subscribe, read, () => initial), read, update }
 }

@@ -5,9 +5,10 @@ import { Change } from '../components/Change'
 import { findStock, INITIAL_CASH, priceOn, readLedger } from '../practice/engine'
 import { formatNumber, formatSignedWon, formatWon } from '../lib/format'
 import { resetNotebook, useNotebook } from '../practice/store'
+import { hiddenMeta } from '../lib/seo'
 import type { Route } from './+types/practice.journal'
 
-export const meta: Route.MetaFunction = () => [{ title: '매매 일지 - 연습장 - 공책 주식' }]
+export const meta: Route.MetaFunction = () => hiddenMeta('매매 일지 - 연습장')
 
 export default function Journal() {
   const { seed, day, trades } = useNotebook()

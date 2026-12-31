@@ -5,8 +5,20 @@
   "outputDirectory": "build/client",
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
-      "destination": "/index.html"
+      "source": "/stocks/:id",
+      "destination": "/__spa-fallback.html"
+    },
+    {
+      "source": "/practice/stocks/:id",
+      "destination": "/__spa-fallback.html"
+    },
+    {
+      "source": "/:page(portfolio|journal|review|settings|check)",
+      "destination": "/__spa-fallback.html"
+    },
+    {
+      "source": "/practice/:page(portfolio|journal)",
+      "destination": "/__spa-fallback.html"
     }
   ],
   "headers": [
@@ -22,7 +34,53 @@
           "value": "public, max-age=0, must-revalidate"
         }
       ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/:page(portfolio|journal|review|settings|check)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/practice/:page(portfolio|journal)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/practice/stocks/:id",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
-  "regions": ["icn1"]
+  "regions": ["icn1"],
+  "trailingSlash": false
 }

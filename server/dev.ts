@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { join } from 'node:path'
 import { text } from 'node:stream/consumers'
 
 import type { Connect, Plugin } from 'vite'
@@ -40,6 +42,18 @@ function serve(middlewares: Connect.Server): void {
   })
 }
 
+/** Vercel처럼 미리 만든 HTML이 있으면 그것을, 없으면 앱이 그릴 빈 HTML을 준다. */
+function servePages(middlewares: Connect.Server, root: string): void {
+  middlewares.use((request, _response, next) => {
+    const { pathname, search } = new URL(request.url ?? '/', 'http://localhost')
+    if (!/\.\w+$/.test(pathname) && !pathname.startsWith('/api/')) {
+      const page = join(pathname, 'index.html')
+      request.url = `${existsSync(join(root, page)) ? page : '/__spa-fallback.html'}${search}`
+    }
+    next()
+  })
+}
+
 /** `pnpm dev`와 `pnpm preview`에서 Vercel 함수 대신 `/api`에 답한다. */
 export function devApi(): Plugin {
   return {
@@ -49,6 +63,7 @@ export function devApi(): Plugin {
     },
     configurePreviewServer: ({ middlewares }) => {
       serve(middlewares)
+      servePages(middlewares, 'build/client')
     },
   }
 }

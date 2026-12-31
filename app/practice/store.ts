@@ -9,6 +9,7 @@ const stored = createStored<Notebook>({
   key: 'notebook-stocks',
   parse: parseNotebook,
   create: newNotebook,
+  initial: createNotebook(1),
 })
 
 export const useNotebook = stored.useStored

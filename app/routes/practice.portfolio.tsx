@@ -5,9 +5,10 @@ import { PenChart } from '../practice/PenChart'
 import { INITIAL_CASH, priceOn, readLedger, totalAssets } from '../practice/engine'
 import { formatNumber, formatPercent, formatSignedWon, formatWon } from '../lib/format'
 import { useNotebook } from '../practice/store'
+import { hiddenMeta } from '../lib/seo'
 import type { Route } from './+types/practice.portfolio'
 
-export const meta: Route.MetaFunction = () => [{ title: '내 주식 - 연습장 - 공책 주식' }]
+export const meta: Route.MetaFunction = () => hiddenMeta('내 주식 - 연습장')
 
 const CHART_DAYS = 60
 

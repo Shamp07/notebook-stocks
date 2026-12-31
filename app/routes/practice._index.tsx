@@ -6,9 +6,16 @@ import { Sparkline } from '../practice/Sparkline'
 import { formatWon } from '../lib/format'
 import { changeOn, newsOn, priceOn, pricesUntil, readLedger, stocks } from '../practice/engine'
 import { useNotebook } from '../practice/store'
+import { pageMeta } from '../lib/seo'
 import type { Route } from './+types/practice._index'
 
-export const meta: Route.MetaFunction = () => [{ title: '시세표 - 연습장 - 공책 주식' }]
+export const meta: Route.MetaFunction = () =>
+  pageMeta({
+    title: '주식 연습장, 지어낸 시세로 하루씩 연습 - 공책 주식',
+    description:
+      '지어낸 회사와 시세로 하루씩 넘기며 주식을 사고파는 연습장입니다. 장이 열리기를 기다리지 않고 소식과 그래프를 보며 매매를 연습합니다.',
+    path: '/practice',
+  })
 
 const orders = [
   { id: 'up', label: '많이 오른 순' },

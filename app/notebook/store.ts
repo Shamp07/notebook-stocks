@@ -12,6 +12,7 @@ const stored = createStored<Notebook>({
   key: 'notebook-stocks-records',
   parse: parseNotebook,
   create: createNotebook,
+  initial: createNotebook(),
 })
 
 interface Account {
@@ -36,6 +37,8 @@ function readAccount(value: Record<string, unknown>, code: string): Account {
   }
 }
 
+const noAccount: Account = { code: '', isImported: false, excluded: [], isOwner: false }
+
 const account = createStored<Account>({
   key: 'notebook-stocks-account',
   parse: (text) => {
@@ -47,7 +50,8 @@ const account = createStored<Account>({
       return null
     }
   },
-  create: () => ({ code: '', isImported: false, excluded: [], isOwner: false }),
+  create: () => noAccount,
+  initial: noAccount,
 })
 
 export const useNotebook = stored.useStored

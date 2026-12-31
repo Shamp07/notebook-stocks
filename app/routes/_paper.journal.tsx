@@ -18,9 +18,10 @@ import {
 import { currencyOf, pathOf } from '../notebook/stocks'
 import { TradeText } from '../notebook/TradeText'
 import { nameOf, nowText, send, useAccount, useNotebook } from '../notebook/store'
+import { hiddenMeta } from '../lib/seo'
 import type { Route } from './+types/_paper.journal'
 
-export const meta: Route.MetaFunction = () => [{ title: '매매 일지 - 공책 주식' }]
+export const meta: Route.MetaFunction = () => hiddenMeta('매매 일지')
 
 interface ResultProps {
   notebook: Notebook

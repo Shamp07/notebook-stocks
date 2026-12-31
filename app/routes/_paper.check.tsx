@@ -5,12 +5,10 @@ import type { CheckBook, CheckRow } from '../notebook/check'
 import { callCheck, useAccount } from '../notebook/store'
 import { codeOf, marketOf } from '../notebook/stocks'
 import { TradeText } from '../notebook/TradeText'
+import { hiddenMeta } from '../lib/seo'
 import type { Route } from './+types/_paper.check'
 
-export const meta: Route.MetaFunction = () => [
-  { title: '순위 확인 - 공책 주식' },
-  { name: 'robots', content: 'noindex' },
-]
+export const meta: Route.MetaFunction = () => hiddenMeta('순위 확인')
 
 const needsLook = ({ doubts, isExcluded }: CheckRow): boolean => doubts.length > 0 || isExcluded
 

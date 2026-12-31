@@ -6,9 +6,16 @@ import { readLedger } from '../notebook/records'
 import { codeOf, exchanges, isSymbol, type Market, marketOf, pathOf } from '../notebook/stocks'
 import { send, stocksOf, useNotebook } from '../notebook/store'
 import { TradingViewChart } from '../notebook/TradingViewChart'
+import { pageMeta } from '../lib/seo'
 import type { Route } from './+types/_paper.market'
 
-export const meta: Route.MetaFunction = () => [{ title: '종목 - 공책 주식' }]
+export const meta: Route.MetaFunction = () =>
+  pageMeta({
+    title: '모의투자 종목, 국내와 미국 주식 - 공책 주식',
+    description:
+      '삼성전자, SK하이닉스부터 애플, 엔비디아, 테슬라까지. 실제 그래프를 보고 가상의 돈으로 사고팔 종목을 고르세요. 목록에 없으면 종목 코드로 추가합니다.',
+    path: '/market',
+  })
 
 const markets: { id: Market; label: string }[] = [
   { id: 'us', label: '미국' },

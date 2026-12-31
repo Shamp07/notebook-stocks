@@ -32,7 +32,7 @@ export function Ranking() {
   }, [notebook])
 
   return (
-    <aside className="ranking" aria-labelledby="ranking-title">
+    <section className="ranking" data-nosnippet aria-labelledby="ranking-title">
       <div className="tip-row">
         <h2 id="ranking-title">순위 TOP {TOP}</h2>
         <InfoTip label="순위를 매기는 방법">
@@ -62,6 +62,6 @@ export function Ranking() {
         </p>
       )}
       {isImported && <p>내 공책에는 서버에 저장하기 전 기록이 있어 순위에 들어가지 않아요.</p>}
-    </aside>
+    </section>
   )
 }

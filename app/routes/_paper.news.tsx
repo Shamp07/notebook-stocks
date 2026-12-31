@@ -5,9 +5,16 @@ import { formatNumber, formatPercent, formatTime, formatWon } from '../lib/forma
 import { type Article, COMMENT_MAX, NEWS_PROFIT, type NewsAction } from '../notebook/news'
 import { callNews, useAccount, useNotebook } from '../notebook/store'
 import { pathOf } from '../notebook/stocks'
+import { pageMeta } from '../lib/seo'
 import type { Route } from './+types/_paper.news'
 
-export const meta: Route.MetaFunction = () => [{ title: '뉴스 - 공책 주식' }]
+export const meta: Route.MetaFunction = () =>
+  pageMeta({
+    title: '모의투자 뉴스, 크게 번 거래 - 공책 주식',
+    description:
+      '공책 주식에서 한 번 팔아 30만 원 이상 번 모의투자 거래를 소식으로 전합니다. 어떤 종목을 얼마에 사고팔았는지 보고 하트와 댓글을 남겨 보세요.',
+    path: '/news',
+  })
 
 /** 1,234,567원을 "123만 원"으로 */
 function roughWon(value: number): string {
@@ -192,9 +199,12 @@ export default function News() {
           </Link>
         </div>
       )}
-      {articles?.map((article) => (
-        <Story key={article.id} article={article} act={act} />
-      ))}
+      {/* 사람들이 쓴 이름과 글이 검색 결과의 설명에 나오지 않게 한다. */}
+      <div data-nosnippet>
+        {articles?.map((article) => (
+          <Story key={article.id} article={article} act={act} />
+        ))}
+      </div>
     </>
   )
 }

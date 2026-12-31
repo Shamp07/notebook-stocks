@@ -5,9 +5,10 @@ import { formatNumber } from '../lib/format'
 import { readLedger } from '../notebook/records'
 import { type Group, review } from '../notebook/stats'
 import { useNotebook } from '../notebook/store'
+import { hiddenMeta } from '../lib/seo'
 import type { Route } from './+types/_paper.review'
 
-export const meta: Route.MetaFunction = () => [{ title: '돌아보기 - 공책 주식' }]
+export const meta: Route.MetaFunction = () => hiddenMeta('돌아보기')
 
 /** 이보다 적으면 우연일 수 있어 한 줄 평을 하지 않는다. */
 const ENOUGH = 3
