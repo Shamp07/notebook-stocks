@@ -673,42 +673,82 @@ shamp-badge {
 .guide-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   min-height: 44px;
   margin-top: 8px;
 }
 
-/* 하나뿐이어도 오른쪽에 둔다. */
+/* 그만 보기만 왼쪽에, 나머지는 오른쪽에 모은다. */
+.guide-actions > :first-child:not(.button) {
+  margin-right: auto;
+}
+
 .guide-actions .button {
-  margin-left: auto;
   min-height: 44px;
   padding-block: 8px;
 }
 
-/* 쪽지가 떠 있는 동안에는 맨 아래까지 넘겨도 가려지는 것이 없게 한다. */
-html[data-guide] body {
+/* 짚은 곳만 남기고 나머지를 어둡게 덮어 누르지 못하게 한다. 자리는 GuideNote가 잰다. */
+body:has(.guide-shade) {
+  position: relative;
   padding-bottom: 240px;
 }
 
-/* 짚은 곳으로 넘길 때 쪽지에 가리지 않을 만큼 띄운다. */
-[data-guide-target] {
-  scroll-margin: 24px 0 270px;
+.guide-shade,
+.guide-ring {
+  position: absolute;
+  z-index: 40;
 }
 
-/* 이유 아래의 적기 버튼까지 보이게 한다. */
-[data-guide-target='reason'] {
-  scroll-margin-bottom: 420px;
+.guide-shade {
+  inset: 0;
+  background: rgb(30 32 36 / 45%);
 }
 
-[data-guide='chart'] [data-guide-target='chart'],
-[data-guide='price'] [data-guide-target='price'],
-[data-guide='amount'] [data-guide-target='amount'],
-[data-guide='reason'] [data-guide-target='reason'],
-[data-guide='holding'] [data-guide-target='holding'],
-[data-guide='code'] [data-guide-target='code'] {
+.guide-ring {
   outline: 4px solid var(--marker);
-  outline-offset: 6px;
+  pointer-events: none;
+}
+
+.guide-ring.shown-only {
+  pointer-events: auto;
+}
+
+.guide-note:is(.above, .below) {
+  position: absolute;
+  z-index: 41;
+  right: auto;
+  bottom: auto;
+  width: min(320px, 100% - 24px);
+}
+
+/* 짚은 곳을 가리키는 귀 */
+.guide-note:is(.above, .below)::before {
+  content: '';
+  position: absolute;
+  left: 28px;
+  width: 16px;
+  height: 16px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.guide-note.below::before {
+  top: -8px;
+}
+
+.guide-note.above::before {
+  bottom: -8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guide-shade,
+  .guide-ring,
+  .guide-note {
+    transition: 280ms ease-out;
+    transition-property: clip-path, left, top, width, height;
+  }
 }
 
 /* 색인 견출지 */
@@ -1915,11 +1955,15 @@ dialog form {
     margin: 28px 16px 32px;
   }
 
+  /* 화면 아래에 붙은 탭은 짚은 곳 위로도 올라오므로 치워 둔다. */
+  body:has(.guide-shade) .tabs {
+    visibility: hidden;
+  }
+
   .guide-note {
-    right: 12px;
     bottom: calc(64px + env(safe-area-inset-bottom));
     left: 12px;
-    width: auto;
+    width: min(320px, 100% - 24px);
     padding: 14px 16px 6px;
   }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { type Guide, parseGuide, stepOf } from './guide.ts'
+import { canPass, type Guide, parseGuide, stepOf } from './guide.ts'
 
 const on: Guide = { status: 'on', count: 0 }
 const place = { guide: on, pathname: '/market', count: 0, slipStep: 'chart' } as const
@@ -19,15 +19,23 @@ void test('종목을 고르고, 거래를 적고, 내 주식과 코드까지 간
   assert.equal(stepOf(place), 'stock')
   assert.equal(stepOf({ ...place, pathname }), 'chart')
   assert.equal(stepOf({ ...place, pathname, slipStep: 'reason' }), 'reason')
-  assert.equal(stepOf({ ...place, pathname, count: 1 }), 'holding')
+  assert.equal(stepOf({ ...place, pathname, count: 1 }), 'written')
   assert.equal(stepOf({ ...place, pathname: '/portfolio', count: 1 }), 'holding')
   assert.equal(stepOf({ ...place, pathname: '/settings', count: 1 }), 'code')
 })
 
 void test('이미 거래가 있는 사람이 다시 보면 새로 적을 때까지 기다리고, 넘어갈 수도 있다', () => {
   assert.equal(stepOf({ ...place, guide: { status: 'on', count: 5 }, count: 5 }), 'stock')
-  assert.equal(stepOf({ ...place, guide: { status: 'on', count: 5 }, count: 6 }), 'holding')
-  assert.equal(stepOf({ ...place, guide: { status: 'on', count: -1 } }), 'holding')
+  assert.equal(stepOf({ ...place, guide: { status: 'on', count: 5 }, count: 6 }), 'written')
+  assert.equal(stepOf({ ...place, guide: { status: 'on', count: -1 } }), 'written')
+})
+
+void test('칸을 채워야 다음으로 넘어간다', () => {
+  assert.equal(canPass('chart', 'price'), true)
+  assert.equal(canPass('price', 'price'), false)
+  assert.equal(canPass('price', 'amount'), true)
+  assert.equal(canPass('reason', 'reason'), false)
+  assert.equal(canPass('reason', 'write'), true)
 })
 
 void test('망가진 저장 값은 버린다', () => {

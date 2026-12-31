@@ -128,54 +128,56 @@ export default function MarketPage() {
   return (
     <>
       <h1>종목</h1>
-      <div className="market-tools">
-        <fieldset className="choices">
-          <legend className="visually-hidden">시장</legend>
-          {markets.map(({ id, label }) => (
-            <label key={id}>
-              <input
-                type="radio"
-                name="market"
-                checked={!word && market === id}
-                onChange={() => {
-                  setMarket(id)
-                  setQuery('')
-                }}
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-        </fieldset>
-        <input
-          className="line-input"
-          type="search"
-          aria-label="종목 찾기"
-          placeholder="이름이나 코드로 찾기"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value)
-          }}
-        />
-      </div>
+      <div data-guide-target="stock">
+        <div className="market-tools">
+          <fieldset className="choices">
+            <legend className="visually-hidden">시장</legend>
+            {markets.map(({ id, label }) => (
+              <label key={id}>
+                <input
+                  type="radio"
+                  name="market"
+                  checked={!word && market === id}
+                  onChange={() => {
+                    setMarket(id)
+                    setQuery('')
+                  }}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
+          <input
+            className="line-input"
+            type="search"
+            aria-label="종목 찾기"
+            placeholder="이름이나 코드로 찾기"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+            }}
+          />
+        </div>
 
-      {rows.length === 0 && <p className="written pen">그런 종목은 아직 없다.</p>}
-      <ul className="stock-cards">
-        {rows.map(({ symbol, name }) => {
-          const held = holdings.find((item) => item.symbol === symbol)?.quantity ?? 0
-          return (
-            <li key={symbol}>
-              <Link to={pathOf(symbol)}>
-                <strong>{name}</strong>
-                <small>{codeOf(symbol)}</small>
-                {held > 0 && <mark>{formatShares(held)}주 보유</mark>}
-              </Link>
-              {marketOf(symbol) === 'us' && (
-                <TradingViewChart symbol={symbol} name={name} size="mini" />
-              )}
-            </li>
-          )
-        })}
-      </ul>
+        {rows.length === 0 && <p className="written pen">그런 종목은 아직 없다.</p>}
+        <ul className="stock-cards">
+          {rows.map(({ symbol, name }) => {
+            const held = holdings.find((item) => item.symbol === symbol)?.quantity ?? 0
+            return (
+              <li key={symbol}>
+                <Link to={pathOf(symbol)}>
+                  <strong>{name}</strong>
+                  <small>{codeOf(symbol)}</small>
+                  {held > 0 && <mark>{formatShares(held)}주 보유</mark>}
+                </Link>
+                {marketOf(symbol) === 'us' && (
+                  <TradingViewChart symbol={symbol} name={name} size="mini" />
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
 
       <AddStock />
       <p className="footnote">

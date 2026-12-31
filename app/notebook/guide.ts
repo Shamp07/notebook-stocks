@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 import { createStored } from '../lib/createStored.ts'
 import { isObject } from './records.ts'
 
@@ -8,14 +10,20 @@ export const guideSteps = [
   'price',
   'amount',
   'reason',
+  'write',
   'holding',
   'code',
 ] as const
 
 export type GuideStep = (typeof guideSteps)[number]
 
-/** 매매 쪽지가 있는 쪽에서 '다음'으로 넘기는 차례 */
-export type SlipStep = 'chart' | 'price' | 'amount' | 'reason'
+/** 매매 쪽지가 있는 쪽에서 '다음'과 '이전'으로 오가는 차례 */
+export const slipSteps = ['chart', 'price', 'amount', 'reason', 'write'] as const
+
+export type SlipStep = (typeof slipSteps)[number]
+
+/** 화면에 보여 줄 것. 'offer'는 따라 해 볼지 묻고, 'written'은 방금 적은 거래를 짚는다. */
+export type GuideView = GuideStep | 'offer' | 'written'
 
 export interface Guide {
   /** 아직 묻지 않았는지, 따라 하는 중인지, 마쳤거나 그만뒀는지 */
@@ -71,13 +79,48 @@ interface Place {
   slipStep: SlipStep
 }
 
-/** 지금 보여 줄 차례. 'offer'는 따라 해 볼지 묻는 것이고, null이면 아무것도 보여 주지 않는다. */
-export function stepOf({ guide, pathname, count, slipStep }: Place): GuideStep | 'offer' | null {
+/** 지금 보여 줄 것. null이면 아무것도 보여 주지 않는다. */
+export function stepOf({ guide, pathname, count, slipStep }: Place): GuideView | null {
   if (guide.status === 'off') return null
   if (guide.status === 'new') {
     // 설정에는 쓰던 공책을 열러 온 사람도 있어 묻지 않는다.
     return count === 0 && pathname !== '/settings' ? 'offer' : null
   }
-  if (count > guide.count) return pathname === '/settings' ? 'code' : 'holding'
+  if (count > guide.count) {
+    if (pathname === '/settings') return 'code'
+    return pathname === '/portfolio' ? 'holding' : 'written'
+  }
   return pathname.startsWith('/stocks/') ? slipStep : 'stock'
+}
+
+/** 매매 쪽지에서 아직 채우지 않은 첫 칸. 모두 채웠으면 'write' */
+let missing: SlipStep = 'price'
+const listeners = new Set<() => void>()
+
+/** 매매 쪽지가 어디까지 채웠는지 알린다. */
+export function reportMissing(step: SlipStep): void {
+  missing = step
+  listeners.forEach((listener) => {
+    listener()
+  })
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export function useMissing(): SlipStep {
+  return useSyncExternalStore(
+    subscribe,
+    () => missing,
+    () => 'price',
+  )
+}
+
+/** 지금 칸을 채워 다음으로 넘어가도 되는지 */
+export function canPass(step: SlipStep, first: SlipStep): boolean {
+  return slipSteps.indexOf(step) < slipSteps.indexOf(first)
 }

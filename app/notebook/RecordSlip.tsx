@@ -1,4 +1,4 @@
-import { type SyntheticEvent, useState } from 'react'
+import { type SyntheticEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { InfoTip } from '../components/InfoTip'
@@ -13,6 +13,7 @@ import {
 } from '../lib/format'
 import type { Action } from './actions'
 import { formatRate, useRate } from './exchange'
+import { reportMissing, type SlipStep } from './guide'
 import {
   availableCash,
   availableShares,
@@ -145,6 +146,14 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   else if (side === 'buy' && total > cash) problem = `지갑에는 ${formatWon(cash)}이 있어요.`
   else if (side === 'sell' && quantity > shares)
     problem = `가진 ${formatShares(shares)}주, ${formatWon(perShare * shares)}어치까지 팔 수 있어요.`
+
+  let missing: SlipStep = 'write'
+  if (priceValue === 0 || rate === 0) missing = 'price'
+  else if (problem) missing = 'amount'
+  else if (!reason && !memo.trim()) missing = 'reason'
+  useEffect(() => {
+    reportMissing(missing)
+  }, [missing])
 
   const verb = side === 'buy' ? '샀다' : '팔았다'
 
@@ -405,7 +414,12 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
           </p>
         </>
       )}
-      <button className="button" type="submit" disabled={isBusy || (!isMemoOnly && problem !== '')}>
+      <button
+        className="button"
+        data-guide-target="write"
+        type="submit"
+        disabled={isBusy || (!isMemoOnly && problem !== '')}
+      >
         {isBusy ? '적고 있어요' : editing ? '고쳐 적기' : `${verb}고 적기`}
       </button>
       <p className="slip-message" role="status">

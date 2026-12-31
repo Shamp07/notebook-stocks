@@ -118,7 +118,7 @@ function Stock({ symbol }: { symbol: string }) {
           )}
 
           {own.length > 0 && (
-            <section>
+            <section data-guide-target="written">
               <h2>여기에 적은 거래</h2>
               <ul className="own-records">
                 {own.toReversed().map((record) => (
