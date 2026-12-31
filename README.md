@@ -118,14 +118,14 @@ public/badge/     Shamp Project 공용 뱃지
 
 ## Shamp Project 뱃지
 
-Shamp Project 제품들이 함께 쓰는 뱃지입니다. 누르면 같은 해에 만든 프로젝트 목록이 열립니다. 프레임워크와 상관없이 두 줄이면 붙습니다.
+Shamp Project 제품들이 함께 쓰는 뱃지입니다. 누르면 그해의 프로젝트 목록과 블로그, GitHub 링크가 열립니다. 프레임워크와 상관없이 두 줄이면 붙습니다.
 
 ```html
 <script type="module" src="https://stocks.shamp.kr/badge/shamp-badge.js"></script>
 <shamp-badge project="프로젝트-id"></shamp-badge>
 ```
 
-새 프로젝트는 `public/badge/projects.json`에 한 번만 추가하면 모든 제품의 목록에 나타납니다. `compact` 속성을 주면 좁은 화면에서 연도만 보이고, 색과 모서리는 `--shamp-badge-ink`, `--shamp-badge-surface`, `--shamp-badge-line`, `--shamp-badge-radius`로 바꿉니다.
+새 프로젝트는 `public/badge/projects.json`에 한 번만 추가하면 모든 제품의 목록에 나타납니다. `status`에 `live`를 적으면 "운영 중", `building`을 적으면 "작업 중" 표시가 붙습니다. `compact` 속성을 주면 좁은 화면에서 연도만 보이고, 색과 모서리는 `--shamp-badge-ink`, `--shamp-badge-surface`, `--shamp-badge-line`, `--shamp-badge-radius`로 바꿉니다.
 
 ## 배포
 

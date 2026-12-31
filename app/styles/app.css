@@ -254,6 +254,45 @@ shamp-badge {
   font-size: 1rem;
 }
 
+.cover-links {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.cover-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--pencil);
+}
+
+.cover-links a:hover {
+  color: var(--ink);
+}
+
+/* 두 링크가 하나로 읽히지 않도록 사이에 세로줄을 둔다. */
+.cover-links li + li {
+  display: flex;
+  align-items: center;
+}
+
+.cover-links li + li::before {
+  content: '';
+  width: 1px;
+  height: 16px;
+  margin: 0 20px;
+  background: var(--pencil);
+}
+
+.cover-intro .cover-safe {
+  max-width: 30em;
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.9375rem;
+}
+
 .cover {
   position: relative;
   display: flex;

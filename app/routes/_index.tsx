@@ -67,10 +67,18 @@ export default function Cover() {
         <p className="cover-progress" role="status">
           {problem}
         </p>
-        <p className="cover-progress">
-          {count > 0 && `지금까지 ${String(count)}번 적었어요. `}
-          <Link to="/practice">지어낸 시세로 연습하기</Link>{' '}
-          <Link to="/settings">쓰던 공책 열기</Link>
+        {count > 0 && <p className="cover-progress">지금까지 {count}번 적었어요.</p>}
+        <ul className="cover-links">
+          <li>
+            <Link to="/practice">지어낸 시세로 연습하기</Link>
+          </li>
+          <li>
+            <Link to="/settings">쓰던 공책 열기</Link>
+          </li>
+        </ul>
+        <p className="cover-safe">
+          <strong>진짜 돈은 오가지 않아요.</strong> 입금, 결제, 회원가입이 없고 특정 주식을 권하지
+          않는 연습용 공책이에요. 그래프는 TradingView의 공식 위젯이에요.
         </p>
       </form>
 

@@ -1,7 +1,7 @@
 /**
  * <shamp-badge project="notebook-stocks"></shamp-badge>
  *
- * Shamp Project 제품들이 함께 쓰는 뱃지. 누르면 같은 해에 만든 프로젝트 목록이 열린다.
+ * Shamp Project 제품들이 함께 쓰는 뱃지. 누르면 그해의 프로젝트 목록과 블로그, GitHub 링크가 열린다.
  * 연도와 목록은 옆의 projects.json 한 곳에서 관리한다.
  *
  * 속성
@@ -14,7 +14,12 @@
 
 const DATA_URL = new URL('./projects.json', import.meta.url)
 const DEFAULT_YEAR = 2027
-const DEFAULT_HOME = 'https://github.com/Shamp07'
+const DEFAULT_LINKS = [
+  { name: '블로그', url: 'https://shamp.kr' },
+  { name: 'GitHub', url: 'https://github.com/Shamp07' },
+]
+/** projects.json의 status */
+const STATUS = { live: '운영 중', building: '작업 중' }
 
 const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="var(--_ink)"/><path fill="var(--_surface)" d="M8.78592 16.5874C10.2354 18.7872 13.2202 19.401 15.4201 17.9513L16.1281 17.4893L16.1275 14.8335L14.2431 16.0752C13.0607 16.8541 11.4552 16.5241 10.6761 15.3417C9.89703 14.1595 10.2272 12.5536 11.4094 11.7745L16.1281 8.65587V6L10.1499 9.95269C7.94999 11.4024 7.33625 14.3874 8.78592 16.5874ZM21.5921 14.324C22.3677 15.5062 22.039 17.1121 20.862 17.8912L16.1281 21.0098V23.1029V26.5L18.3564 25.0453L18.355 22.2024L22.116 19.713C24.306 18.2632 24.9168 15.2782 23.4739 13.0783C22.0307 10.8784 19.0593 10.2646 16.8695 11.7144L16.1281 12.1763V14.8322L18.0413 13.5904C19.2183 12.8116 20.8166 13.1416 21.5921 14.324Z"/></svg>`
 
@@ -54,9 +59,21 @@ p { margin: 6px 10px 8px; font-size: 13px; opacity: .75; }
 ul { margin: 0; padding: 0; list-style: none; }
 a { display: block; padding: 9px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
 a:hover { background: color-mix(in srgb, var(--_ink) 8%, transparent); }
-a strong { display: block; font-weight: 700; }
+a strong { font-weight: 700; }
+.title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.status {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  padding: 1px 8px; border: 1px solid var(--_line); border-radius: 999px;
+  font-size: 12px; font-weight: 500;
+}
+.status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; }
+.live::before { background: #1c8a4e; }
+.building { border-style: dashed; }
+.building::before { border: 2px solid #c77700; }
 a small { font-size: 13px; opacity: .75; }
-.home { margin-top: 6px; border-top: 1px solid var(--_line); border-radius: 0 0 6px 6px; font-size: 13px; }
+.links { display: flex; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--_line); }
+.links a { flex: 1; text-align: center; font-size: 13px; font-weight: 500; }
+.links a + a { margin-left: 6px; }
 @media (max-width: 560px) { :host([compact]) .word { display: none; } }
 `
 
@@ -70,12 +87,21 @@ function loadProjects() {
   return request
 }
 
-function createLink(url, title, note) {
+function createLink(url, title, note, status) {
   const link = document.createElement('a')
   link.href = url
   const strong = document.createElement('strong')
   strong.textContent = title
-  link.append(strong)
+  const line = document.createElement('span')
+  line.className = 'title'
+  line.append(strong)
+  if (Object.hasOwn(STATUS, status)) {
+    const mark = document.createElement('span')
+    mark.className = `status ${status}`
+    mark.textContent = STATUS[status]
+    line.append(mark)
+  }
+  link.append(line)
   if (note) {
     const small = document.createElement('small')
     small.textContent = note
@@ -147,18 +173,18 @@ class ShampBadge extends HTMLElement {
   }
 
   async #render() {
-    let data = { year: DEFAULT_YEAR, home: DEFAULT_HOME, projects: [] }
+    let data = { year: DEFAULT_YEAR, links: DEFAULT_LINKS, projects: [] }
     try {
       data = await loadProjects()
     } catch {
-      // 목록을 못 불러와도 뱃지와 소개 링크는 남긴다.
+      // 목록을 못 불러와도 뱃지와 블로그, GitHub 링크는 남긴다.
     }
     const current = this.getAttribute('project')
     this.#button.querySelector('b').textContent = data.year
     this.#button.setAttribute('aria-label', `Shamp Project ${data.year}, 프로젝트 목록`)
 
     const intro = document.createElement('p')
-    intro.textContent = `Shamp가 ${data.year}년에 만든 것들`
+    intro.textContent = `Shamp의 ${data.year}년 작업실`
     const list = document.createElement('ul')
     for (const project of data.projects) {
       const here = project.id === current
@@ -166,17 +192,22 @@ class ShampBadge extends HTMLElement {
         project.url,
         project.name,
         here ? '지금 보고 있는 프로젝트' : project.description,
+        project.status,
       )
       if (here) link.setAttribute('aria-current', 'true')
       const item = document.createElement('li')
       item.append(link)
       list.append(item)
     }
-    const home = document.createElement('a')
-    home.className = 'home'
-    home.href = data.home
-    home.textContent = 'GitHub에서 Shamp07 보기'
-    this.#panel.replaceChildren(intro, list, home)
+    const links = document.createElement('div')
+    links.className = 'links'
+    for (const { name, url } of data.links ?? DEFAULT_LINKS) {
+      const link = document.createElement('a')
+      link.href = url
+      link.textContent = name
+      links.append(link)
+    }
+    this.#panel.replaceChildren(intro, list, links)
   }
 }
 
