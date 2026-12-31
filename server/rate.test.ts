@@ -26,10 +26,10 @@ void test('환율은 한 시간에 하나로 정하고 정각에 바뀐다', asy
       },
     })
   const readRate = set()
-  assert.deepEqual(await readRate(), { rate: null, refreshIn: 5 * MINUTE })
+  assert.deepEqual(await readRate(), { rate: null, before: null, refreshIn: 5 * MINUTE })
 
   published = 1300
-  assert.deepEqual(await readRate(), { rate: 1300, refreshIn: 50 * MINUTE })
+  assert.deepEqual(await readRate(), { rate: 1300, before: null, refreshIn: 50 * MINUTE })
 
   // 그 사이에 바뀌어도, 다른 서버에서도 그 시간에는 그대로다.
   published = 1400
@@ -41,13 +41,20 @@ void test('환율은 한 시간에 하나로 정하고 정각에 바뀐다', asy
   // 다음 시간에 받지 못하면 전 것을 쓰고, 5분 뒤에 다시 해 본다.
   published = null
   clock.now += MINUTE
-  assert.deepEqual(await readRate(), { rate: 1300, refreshIn: 5 * MINUTE })
+  assert.deepEqual(await readRate(), { rate: 1300, before: null, refreshIn: 5 * MINUTE })
   published = 1400
   clock.now += MINUTE
   assert.equal((await readRate()).rate, 1300)
   clock.now += 4 * MINUTE
   assert.equal((await readRate()).rate, 1400)
   assert.equal(count, 4)
+  assert.deepEqual((await readRate()).before, { rate: 1300, hoursAgo: 1 })
+
+  // 세 시간 동안 아무도 오지 않았으면 세 시간 전과 견준다. 다른 서버도 같은 것을 본다.
+  published = 1380
+  clock.now += 180 * MINUTE
+  assert.deepEqual((await readRate()).before, { rate: 1400, hoursAgo: 3 })
+  assert.deepEqual((await set()()).before, { rate: 1400, hoursAgo: 3 })
 })
 
 void test('동시에 정해도 모두 같은 환율을 쓴다', async () => {

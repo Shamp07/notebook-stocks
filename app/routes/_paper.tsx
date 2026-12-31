@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 
 import { InfoTip } from '../components/InfoTip'
+import { RateNote } from '../components/RateNote'
 import { Ranking } from '../components/Ranking'
 import { formatMoney, formatWon } from '../lib/format'
 import { formatRate, useRate } from '../notebook/exchange'
@@ -78,6 +79,7 @@ export default function Paper() {
               </dd>
             </div>
           </dl>
+          {rate && <RateNote rate={rate} />}
         </div>
         {isOffline && (
           <p className="offline" role="status">

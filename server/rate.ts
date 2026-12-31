@@ -6,6 +6,8 @@ import type { Store } from './store.ts'
 interface HourRate {
   rate: number
   hour: string
+  /** 바로 앞에 정했던 환율. 그 사이에 아무도 오지 않았으면 몇 시간 전 것일 수 있다. */
+  before: { rate: number; hour: string } | null
 }
 
 interface Services {
@@ -18,6 +20,8 @@ interface Services {
 /** 모두가 함께 쓰는 환율과, 다시 물어볼 때까지 남은 시간 */
 export interface CurrentRate {
   rate: number | null
+  /** 바로 앞의 환율과, 그것이 몇 시간 전 것인지 */
+  before: { rate: number; hoursAgo: number } | null
   refreshIn: number
 }
 
@@ -59,7 +63,15 @@ export async function fetchRate(): Promise<number | null> {
 function readHourRate(body: string | undefined): HourRate | null {
   const value: unknown = JSON.parse(body ?? 'null')
   if (!isObject(value) || !isRate(value.rate) || typeof value.hour !== 'string') return null
-  return { rate: value.rate, hour: value.hour }
+  const { rate, hour, before } = value
+  if (!isObject(before) || !isRate(before.rate) || typeof before.hour !== 'string') {
+    return { rate, hour, before: null }
+  }
+  return { rate, hour, before: { rate: before.rate, hour: before.hour } }
+}
+
+function hoursBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}:00:00Z`) - Date.parse(`${from}:00:00Z`)) / HOUR_MS)
 }
 
 /**
@@ -82,7 +94,7 @@ export function createHourRate({ store, fetchRate: fetchNew, now }: Services) {
       retryAt = now() + RETRY_MS
       return
     }
-    const next = { rate, hour }
+    const next = { rate, hour, before: known && { rate: known.rate, hour: known.hour } }
     if (await store.put(key, { rev: (item?.rev ?? 0) + 1, body: JSON.stringify(next) })) {
       known = next
     } else {
@@ -97,6 +109,9 @@ export function createHourRate({ store, fetchRate: fetchNew, now }: Services) {
     if (known?.hour !== hour && !(known && time < retryAt)) await load(hour)
     return {
       rate: known?.rate ?? null,
+      before: known?.before
+        ? { rate: known.before.rate, hoursAgo: hoursBetween(known.before.hour, known.hour) }
+        : null,
       refreshIn: known?.hour === hour ? HOUR_MS - (time % HOUR_MS) : RETRY_MS,
     }
   }

@@ -540,6 +540,27 @@ shamp-badge {
   font: 700 1.375rem/1.4 var(--written);
 }
 
+.rate-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0 14px;
+  color: var(--pencil);
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+.rate-note .written {
+  color: var(--ink);
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.rate-note p {
+  white-space: nowrap;
+}
+
 .next-day {
   flex: none;
 }
@@ -1982,6 +2003,36 @@ dialog form {
 
   .dateline dl {
     gap: 0 18px;
+  }
+
+  /* 지갑이 두둑하거나 화면이 좁으면 환율이 아랫줄로 내려간다. */
+  .dateline.wallets {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+
+  .wallets dl > div {
+    gap: 6px;
+  }
+
+  .wallets :is(dt, dd) {
+    white-space: nowrap;
+  }
+
+  .wallets [role='tooltip'] {
+    white-space: normal;
+  }
+
+  .rate-note {
+    flex-direction: column;
+    align-items: flex-end;
+    margin-left: auto;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .rate-note .written {
+    font-size: 1.0625rem;
   }
 
   .dateline-cash {

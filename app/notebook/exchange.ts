@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react'
 /** 1달러가 몇 원인지. 서버가 한 시간에 하나를 정하고, 모두가 같은 값을 쓴다. */
 export interface Rate {
   won: number
+  /** 바로 앞의 환율과, 그것이 몇 시간 전 것인지. 견줄 것이 없으면 null */
+  before: { won: number; hoursAgo: number } | null
 }
 
 const KEY = 'notebook-stocks-rate'
@@ -17,9 +19,18 @@ let loading: Promise<void> | null = null
 let timer = 0
 const listeners = new Set<() => void>()
 
+function toBefore(value: unknown): Rate['before'] {
+  if (typeof value !== 'object' || value === null) return null
+  if (!('rate' in value) || !('hoursAgo' in value)) return null
+  const { rate, hoursAgo } = value
+  if (typeof rate !== 'number' || !(rate > 0) || typeof hoursAgo !== 'number') return null
+  return { won: rate, hoursAgo }
+}
+
 function toRate(value: unknown): Rate | null {
   if (typeof value !== 'object' || value === null || !('rate' in value)) return null
-  return typeof value.rate === 'number' && value.rate > 0 ? { won: value.rate } : null
+  if (typeof value.rate !== 'number' || !(value.rate > 0)) return null
+  return { won: value.rate, before: 'before' in value ? toBefore(value.before) : null }
 }
 
 function readSaved(): Rate | null {
@@ -38,7 +49,7 @@ async function request(): Promise<void> {
     const value: unknown = response.ok ? await response.json() : null
     const rate = toRate(value)
     if (rate) {
-      next = rate.won === current?.won ? current : rate
+      next = rate
       if (typeof value === 'object' && value && 'refreshIn' in value) {
         // 정각에 맞춰 묻되, 서버의 시계가 조금 늦어도 새것을 받도록 잠깐 더 기다린다.
         wait = Number(value.refreshIn) + 2000 || RETRY_MS
@@ -92,5 +103,5 @@ export function useRate(): Rate | null | undefined {
 }
 
 export function formatRate(won: number): string {
-  return `${won.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}원`
+  return `${won.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}원`
 }
