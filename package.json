@@ -15,6 +15,7 @@
     "format:check": "oxfmt --check",
     "preview": "vite preview",
     "typecheck": "react-router typegen && tsc",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "test": "node --test \"app/**/*.test.ts\" \"server/**/*.test.ts\""
   },
   "dependencies": {

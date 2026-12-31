@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "pnpm build",
+  "buildCommand": "pnpm check && pnpm build",
   "outputDirectory": "build/client",
   "rewrites": [
     {
@@ -13,7 +13,7 @@
       "destination": "/__spa-fallback.html"
     },
     {
-      "source": "/:page(portfolio|journal|review|settings|check)",
+      "source": "/:page(lounge|portfolio|journal|review|settings|check)",
       "destination": "/__spa-fallback.html"
     },
     {
@@ -22,6 +22,27 @@
     }
   ],
   "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), geolocation=(), microphone=()"
+        }
+      ]
+    },
     {
       "source": "/assets/(.*)",
       "headers": [
@@ -41,7 +62,7 @@
       ]
     },
     {
-      "source": "/:page(portfolio|journal|review|settings|check)",
+      "source": "/:page(lounge|portfolio|journal|review|settings|check)",
       "headers": [
         {
           "key": "X-Robots-Tag",
