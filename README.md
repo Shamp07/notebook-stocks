@@ -77,7 +77,9 @@ Vercel 함수(`api/`)가 DynamoDB 표 하나에 저장합니다. 표는 파티�
 
 ### 환율
 
-[Frankfurter](https://frankfurter.dev/)에서 브라우저가 직접 받아 옵니다. 중앙은행 등이 발표한 값이라 하루에 한 번 바뀌며, 실시간 환율은 아닙니다. 불러오지 못하면 전에 받아 둔 환율을 쓰고, 그것도 없으면 직접 적게 합니다.
+서버가 [Frankfurter](https://frankfurter.dev/)에서 받아 하루에 하나로 정합니다. 그날(한국 시각) 처음 쓰일 때 DynamoDB의 `rate` 칸에 저장하고, 자정까지 모두가 같은 값을 씁니다. 사용자는 환율을 적거나 고칠 수 없고, 서버는 오늘 환율과 다른 거래를 받지 않습니다.
+
+중앙은행 등이 발표한 값이라 실시간 환율은 아닙니다. 새 환율을 받지 못하면 전날 것을 쓰고, 한 번도 받지 못했으면 미국 주식 거래를 받지 않습니다.
 
 ### 연습장
 
@@ -119,7 +121,7 @@ pnpm dev
 React 19, React Router 8(SPA, 일부 쪽은 미리 만든 HTML), Vite 8, TypeScript 7을 씁니다.
 
 ```text
-api/              Vercel 함수 (`/api/notebook`, `/api/ranking`, `/api/news`, `/api/check`)
+api/              Vercel 함수 (`/api/notebook`, `/api/ranking`, `/api/rate`, `/api/news`, `/api/check`)
 server/           함수가 하는 일과 DynamoDB
 app/
 ├── components/   함께 쓰는 화면 조각

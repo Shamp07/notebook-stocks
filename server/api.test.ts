@@ -23,11 +23,11 @@ interface Reply {
 const samsung = 'KRX:005930'
 const START = Date.parse('2027-01-04T10:00:07+09:00')
 
-const readRate = () => Promise.resolve(1300)
+const fetchRate = () => Promise.resolve({ rate: 1300, date: '2026-12-28' })
 
 function setUp(store: Store = memoryStore(), ownerId?: string) {
   const clock = { now: START }
-  const api = createApi({ store, readRate, now: () => clock.now, ownerId })
+  const api = createApi({ store, fetchRate, now: () => clock.now, ownerId })
   const call = async (method: string, code: string, body?: unknown) => {
     const response = await api.notebook(
       new Request('http://localhost/api/notebook', {
@@ -130,7 +130,8 @@ void test('돈이 모자라거나, 환율을 속이거나, 모양이 틀리면 �
   const { draft } = trade('buy', 100, 1)
   const apple = { ...draft, symbol: 'NASDAQ:AAPL' }
   assert.equal((await act(code, { type: 'write', draft: { ...apple, rate: 1 } })).status, 409)
-  assert.equal((await act(code, { type: 'write', draft: { ...apple, rate: 1301 } })).status, 200)
+  assert.equal((await act(code, { type: 'write', draft: { ...apple, rate: 1301 } })).status, 409)
+  assert.equal((await act(code, { type: 'write', draft: { ...apple, rate: 1300 } })).status, 200)
   assert.equal((await call('PATCH', code, { type: 'write', draft: null })).status, 409)
   assert.equal((await call('PATCH', code, null)).status, 409)
 })

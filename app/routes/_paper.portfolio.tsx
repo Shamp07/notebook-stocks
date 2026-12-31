@@ -75,8 +75,8 @@ function HoldingItem({ notebook, holding, value }: ItemProps) {
           className="line-input written"
           inputMode="decimal"
           autoComplete="off"
-          aria-label={`${name}의 지금 가격`}
-          placeholder={currency === 'USD' ? '지금 달러 가격' : '지금 가격'}
+          aria-label={`${name} 1주의 지금 가격 (${currency === 'USD' ? '달러' : '원'})`}
+          placeholder={currency === 'USD' ? '1주에 몇 달러' : '1주에 얼마'}
           value={input}
           onChange={(event) => {
             setInput(event.target.value.replace(/[^\d.]/g, '').slice(0, 10))

@@ -66,7 +66,7 @@ export default function Paper() {
                       약 <strong>{formatMoney(cash / rate.won, 'USD')}</strong>
                       <br />
                       1달러 {formatRate(rate.won)}, {formatDate(rate.date)}에 발표된 환율이에요.
-                      하루에 한 번 바뀌어요.
+                      하루에 한 번 바뀌고, 모두 같은 환율을 써요.
                     </>
                   ) : rate === undefined ? (
                     '환율을 불러오고 있어요.'

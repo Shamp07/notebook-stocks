@@ -1576,12 +1576,6 @@ shamp-badge {
   color: var(--ink);
 }
 
-.own-rate {
-  display: block;
-  margin-top: 8px;
-  font-size: 0.875rem;
-}
-
 .unit-price {
   white-space: nowrap;
   color: var(--pencil);

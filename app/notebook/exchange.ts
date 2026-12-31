@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
 
-/** 1달러가 몇 원인지. 중앙은행 등이 발표한 값을 모은 것으로 하루에 한 번 바뀐다. */
+import { koreanTime } from '../lib/clock'
+
+/** 1달러가 몇 원인지. 서버가 하루에 하나를 정하고, 그날은 모두가 같은 값을 쓴다. */
 export interface Rate {
   won: number
   /** 환율이 발표된 날. `2026-12-29` */
   date: string
 }
 
-const API = 'https://api.frankfurter.dev/v2/rate/USD/KRW'
+const API = '/api/rate'
 const KEY = 'notebook-stocks-rate'
-const FRESH_MS = 60 * 60 * 1000
 
-let latest: { since: number; rate: Promise<Rate | null> } | null = null
+let latest: { day: string; rate: Promise<Rate | null> } | null = null
 
 function toRate(value: unknown): Rate | null {
   if (typeof value !== 'object' || value === null) return null
@@ -45,9 +46,8 @@ async function request(): Promise<Rate | null> {
 }
 
 function load(): Promise<Rate | null> {
-  if (!latest || Date.now() - latest.since > FRESH_MS) {
-    latest = { since: Date.now(), rate: request() }
-  }
+  const day = koreanTime(Date.now()).slice(0, 10)
+  if (latest?.day !== day) latest = { day, rate: request() }
   return latest.rate
 }
 
@@ -57,11 +57,18 @@ export function useRate(): Rate | null | undefined {
 
   useEffect(() => {
     let isCurrent = true
-    void load().then((value) => {
-      if (isCurrent) setRate(value)
-    })
+    const read = () => {
+      if (document.visibilityState === 'hidden') return
+      void load().then((value) => {
+        if (isCurrent) setRate(value)
+      })
+    }
+    read()
+    // 날이 바뀐 뒤 돌아오면 새 환율을 쓴다.
+    document.addEventListener('visibilitychange', read)
     return () => {
       isCurrent = false
+      document.removeEventListener('visibilitychange', read)
     }
   }, [])
 

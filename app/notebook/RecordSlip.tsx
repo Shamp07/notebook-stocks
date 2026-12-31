@@ -3,7 +3,6 @@ import { Link } from 'react-router'
 
 import { InfoTip } from '../components/InfoTip'
 import {
-  formatDate,
   formatMoney,
   formatNumber,
   formatShares,
@@ -99,8 +98,6 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   const [size, setSize] = useState<Size | null>(
     editing ? { unit: 'shares', text: String(editing.quantity) } : null,
   )
-  /** 환율을 불러오지 못했을 때 직접 적은 값 */
-  const [ownRate, setOwnRate] = useState('')
   const [reason, setReason] = useState(editing?.reason ?? '')
   const [memo, setMemo] = useState(editing?.memo ?? '')
   const [receipt, setReceipt] = useState('')
@@ -114,7 +111,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   const isMemoOnly = editing !== undefined && isLocked(editing, nowText())
   // 고칠 때는 그때 적힌 환율을 그대로 쓴다.
   const keptRate = isUsd && editing ? editing.rate : 0
-  const dollar = keptRate || found?.won || Number(ownRate)
+  const dollar = keptRate || (found?.won ?? 0)
   const rate = isUsd ? dollar : 1
 
   const priceValue = Number(price) || 0
@@ -138,7 +135,10 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   if (side === 'sell' && shares === 0) problem = '가진 주식이 없어요.'
   else if (priceValue === 0) problem = '그래프에서 본 가격을 적어 주세요.'
   else if (rate === 0)
-    problem = found === undefined ? '환율을 불러오고 있어요.' : '환율을 적어 주세요.'
+    problem =
+      found === undefined
+        ? '환율을 불러오고 있어요.'
+        : '오늘 환율을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.'
   else if (size?.unit === 'won' && Number(size.text) > 0 && quantity === 0)
     problem = `한 주가 ${formatWon(perShare)}이라 더 필요해요.`
   else if (quantity === 0 || total < 1) problem = '얼마어치인지 적어 주세요.'
@@ -258,23 +258,9 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
             </p>
             {isUsd && dollar > 0 && (
               <p className="converted">
-                {priceValue > 0 && `약 ${formatWon(perShare)}, `}1달러 {formatRate(dollar)}
-                {!keptRate && found && ` (${formatDate(found.date)})`}
+                {priceValue > 0 && `약 ${formatWon(perShare)}, `}
+                {keptRate ? '적은 날' : '오늘'} 환율 1달러 {formatRate(dollar)}
               </p>
-            )}
-            {isUsd && found === null && !keptRate && (
-              <label className="own-rate">
-                환율을 불러오지 못했어요. 1달러에 몇 원인가요?
-                <input
-                  className="line-input written"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={ownRate}
-                  onChange={(event) => {
-                    setOwnRate(decimalOf(event.target.value, 2))
-                  }}
-                />
-              </label>
             )}
           </div>
 
