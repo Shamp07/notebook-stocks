@@ -1,25 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
-import { koreanTime } from '../lib/clock'
-
-/** 1달러가 몇 원인지. 서버가 하루에 하나를 정하고, 그날은 모두가 같은 값을 쓴다. */
+/** 1달러가 몇 원인지. 서버가 한 시간에 하나를 정하고, 모두가 같은 값을 쓴다. */
 export interface Rate {
   won: number
-  /** 환율이 발표된 날. `2026-12-29` */
-  date: string
 }
 
-const API = '/api/rate'
 const KEY = 'notebook-stocks-rate'
+/** 새 환율을 받을 때가 됐는지 보는 간격 */
+const TICK_MS = 15_000
+const RETRY_MS = 60_000
 
-let latest: { day: string; rate: Promise<Rate | null> } | null = null
+/** 불러오는 동안은 undefined, 불러오지 못하면 null */
+let current: Rate | null | undefined
+let refreshAt = 0
+let loading: Promise<void> | null = null
+let timer = 0
+const listeners = new Set<() => void>()
 
 function toRate(value: unknown): Rate | null {
-  if (typeof value !== 'object' || value === null) return null
-  if (!('rate' in value) || !('date' in value)) return null
-  const { rate, date } = value
-  if (typeof rate !== 'number' || !(rate > 0) || typeof date !== 'string') return null
-  return { won: rate, date }
+  if (typeof value !== 'object' || value === null || !('rate' in value)) return null
+  return typeof value.rate === 'number' && value.rate > 0 ? { won: value.rate } : null
 }
 
 function readSaved(): Rate | null {
@@ -30,49 +30,65 @@ function readSaved(): Rate | null {
   }
 }
 
-async function request(): Promise<Rate | null> {
+async function request(): Promise<void> {
+  let next = current ?? null
+  let wait = RETRY_MS
   try {
-    const response = await fetch(API, { signal: AbortSignal.timeout(8000) })
-    const rate = response.ok ? toRate(await response.json()) : null
+    const response = await fetch('/api/rate', { signal: AbortSignal.timeout(8000) })
+    const value: unknown = response.ok ? await response.json() : null
+    const rate = toRate(value)
     if (rate) {
-      localStorage.setItem(KEY, JSON.stringify({ rate: rate.won, date: rate.date }))
-      return rate
+      next = rate.won === current?.won ? current : rate
+      if (typeof value === 'object' && value && 'refreshIn' in value) {
+        // 정각에 맞춰 묻되, 서버의 시계가 조금 늦어도 새것을 받도록 잠깐 더 기다린다.
+        wait = Number(value.refreshIn) + 2000 || RETRY_MS
+      }
+      localStorage.setItem(KEY, JSON.stringify({ rate: rate.won }))
     }
   } catch {
     // 아래에서 전에 받아 둔 환율을 쓴다.
   }
-  latest = null
-  return readSaved()
+  current = next ?? readSaved()
+  refreshAt = Date.now() + wait
+  listeners.forEach((listener) => {
+    listener()
+  })
 }
 
-function load(): Promise<Rate | null> {
-  const day = koreanTime(Date.now()).slice(0, 10)
-  if (latest?.day !== day) latest = { day, rate: request() }
-  return latest.rate
+/** 서버의 환율을 다시 읽는다. */
+export function refreshRate(): Promise<void> {
+  loading ??= request().finally(() => {
+    loading = null
+  })
+  return loading
 }
 
-/** 가장 최근 환율. 불러오는 동안은 undefined, 불러오지 못하면 null. */
+function check(): void {
+  if (document.visibilityState === 'visible' && Date.now() >= refreshAt) void refreshRate()
+}
+
+function subscribe(listener: () => void): () => void {
+  if (listeners.size === 0) {
+    timer = window.setInterval(check, TICK_MS)
+    document.addEventListener('visibilitychange', check)
+  }
+  listeners.add(listener)
+  check()
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size > 0) return
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', check)
+  }
+}
+
+/** 지금 환율. 화면을 열어 두면 새 환율이 나올 때 저절로 바뀐다. */
 export function useRate(): Rate | null | undefined {
-  const [rate, setRate] = useState<Rate | null>()
-
-  useEffect(() => {
-    let isCurrent = true
-    const read = () => {
-      if (document.visibilityState === 'hidden') return
-      void load().then((value) => {
-        if (isCurrent) setRate(value)
-      })
-    }
-    read()
-    // 날이 바뀐 뒤 돌아오면 새 환율을 쓴다.
-    document.addEventListener('visibilitychange', read)
-    return () => {
-      isCurrent = false
-      document.removeEventListener('visibilitychange', read)
-    }
-  }, [])
-
-  return rate
+  return useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => undefined,
+  )
 }
 
 export function formatRate(won: number): string {

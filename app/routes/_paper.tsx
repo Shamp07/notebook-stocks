@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 
 import { InfoTip } from '../components/InfoTip'
 import { Ranking } from '../components/Ranking'
-import { formatDate, formatMoney, formatWon } from '../lib/format'
+import { formatMoney, formatWon } from '../lib/format'
 import { formatRate, useRate } from '../notebook/exchange'
 import { GuideNote } from '../notebook/GuideNote'
 import { readLedger } from '../notebook/records'
@@ -66,8 +66,8 @@ export default function Paper() {
                     <>
                       약 <strong>{formatMoney(cash / rate.won, 'USD')}</strong>
                       <br />
-                      1달러 {formatRate(rate.won)}, {formatDate(rate.date)}에 발표된 환율이에요.
-                      하루에 한 번 바뀌고, 모두 같은 환율을 써요.
+                      1달러 {formatRate(rate.won)}이에요. 한 시간마다 새로 받아 오고, 모두 같은
+                      환율을 써요.
                     </>
                   ) : rate === undefined ? (
                     '환율을 불러오고 있어요.'

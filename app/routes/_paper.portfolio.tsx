@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 
 import { Change } from '../components/Change'
 import { formatMoney, formatShares, formatSignedWon, formatTime, formatWon } from '../lib/format'
-import { useRate } from '../notebook/exchange'
+import { formatRate, useRate } from '../notebook/exchange'
 import { type Holding, lastPriceOf, type Notebook, readLedger, wonOf } from '../notebook/records'
 import { currencyOf, pathOf } from '../notebook/stocks'
 import { nameOf, useNotebook } from '../notebook/store'
@@ -123,8 +123,10 @@ export default function Portfolio() {
             </ul>
           </section>
           <p className="footnote">
-            시세를 자동으로 가져오지 않아, 그 종목에 마지막으로 적은 가격으로 계산합니다. 미국
-            주식의 손익에는 환율이 오르내린 만큼도 들어갑니다.
+            시세를 자동으로 가져오지 않아, 그 종목에 마지막으로 적은 가격으로 계산합니다.{' '}
+            {dollar !== undefined &&
+              holdings.some(({ symbol }) => currencyOf(symbol) === 'USD') &&
+              `미국 주식은 지금 환율 1달러 ${formatRate(dollar)}으로 바꾸므로, 사고팔지 않아도 환율에 따라 손익이 바뀝니다.`}
           </p>
         </>
       )}

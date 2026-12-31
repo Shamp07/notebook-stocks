@@ -30,6 +30,9 @@ const REASON_MAX = 40
 const STOCK_NAME_MAX = 20
 const ADDED_MAX = 100
 
+/** 화면을 보는 사이에 환율이 바뀌었을 때. 화면은 새 환율을 받아 다시 계산한다. */
+export const RATE_CHANGED = '환율이 새로 바뀌었어요. 금액을 다시 보고 한 번 더 적어 주세요.'
+
 const wrong: Result = { problem: '보낸 내용이 올바르지 않아요.' }
 const mismatch: Result = {
   problem: '돈이나 주식이 모자라거나, 뒤에 적은 거래와 맞지 않아요.',
@@ -60,7 +63,7 @@ function readTrade(value: unknown) {
 interface Context {
   /** 서버의 지금 시각 */
   now: string
-  /** 서버가 정한 오늘의 환율. 모르면 null */
+  /** 서버가 정한 지금 환율. 모르면 null */
   rate: number | null
 }
 
@@ -75,10 +78,10 @@ export function applyAction(notebook: Notebook, action: unknown, { now, rate }: 
     if (typeof symbol !== 'string' || !isSymbol(symbol) || typeof shown !== 'number') return wrong
     // 환율은 서버가 정한 것만 쓴다. 화면에 보인 것과 다르면 몇 주인지도 달라지므로 다시 보게 한다.
     if (currencyOf(symbol) === 'USD' && rate === null) {
-      return { problem: '오늘 환율을 불러오지 못했어요. 잠시 뒤 다시 적어 주세요.' }
+      return { problem: '환율을 불러오지 못했어요. 잠시 뒤 다시 적어 주세요.' }
     }
     if (currencyOf(symbol) === 'USD' && shown !== rate) {
-      return { problem: '오늘 환율로 바뀌었어요. 새로고침한 뒤 다시 적어 주세요.' }
+      return { problem: RATE_CHANGED }
     }
     const next = addRecord(notebook, { ...trade, symbol, rate: shown, at: now })
     return next ? { notebook: next } : mismatch

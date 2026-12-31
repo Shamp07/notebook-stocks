@@ -17,13 +17,13 @@ import {
   RETRIES,
 } from './book.ts'
 import { createNews } from './news.ts'
-import { createDayRate, type Rate } from './rate.ts'
+import { createHourRate } from './rate.ts'
 import type { Store } from './store.ts'
 
 interface Services {
   store: Store
   /** 지금 발표된 환율. 받지 못하면 null */
-  fetchRate: () => Promise<Rate | null>
+  fetchRate: () => Promise<number | null>
   now: () => number
   /** 순위의 거래를 확인하고 뺄 수 있는 공책의 번호. 없으면 아무도 못 한다. */
   ownerId?: string | undefined
@@ -51,7 +51,7 @@ async function updateRanking(store: Store, id: string, book: Book) {
 }
 
 export function createApi({ store, fetchRate, now, ownerId }: Services) {
-  const readRate = createDayRate({ store, fetchRate, now })
+  const readRate = createHourRate({ store, fetchRate, now })
   const { news, updateNews } = createNews({ store, now, ownerId })
   /** 바뀐 공책을 순위와 뉴스에도 옮긴다. */
   const publish = (id: string, book: Book) =>
@@ -103,14 +103,14 @@ export function createApi({ store, fetchRate, now, ownerId }: Services) {
   async function change(request: Request): Promise<Response> {
     const action = await readJson(request.clone())
     const isWrite = isObject(action) && action.type === 'write'
-    const today = isWrite ? await readRate() : null
+    const current = isWrite ? await readRate() : null
     for (let attempt = 0; attempt < RETRIES; attempt += 1) {
       const opened = await open(store, request)
       if (!opened) return fail(401, '코드가 맞지 않아요.')
       const { id, rev, book } = opened
       const result = applyAction(book.notebook, action, {
         now: koreanTime(now()),
-        rate: today?.rate ?? null,
+        rate: current?.rate ?? null,
       })
       if ('problem' in result) return fail(409, result.problem)
       const isImported = book.isImported && result.notebook.records.length > 0
@@ -143,14 +143,11 @@ export function createApi({ store, fetchRate, now, ownerId }: Services) {
     })
   }
 
-  /** 오늘 하루 모두가 함께 쓰는 환율 */
+  /** 이 시간에 모두가 함께 쓰는 환율 */
   async function rate(): Promise<Response> {
-    const today = await readRate()
-    if (!today) return fail(503, '환율을 불러오지 못했어요.')
-    return Response.json(
-      { rate: today.rate, date: today.date },
-      { headers: { 'Cache-Control': 'no-store' } },
-    )
+    const current = await readRate()
+    if (current.rate === null) return fail(503, '환율을 불러오지 못했어요.')
+    return Response.json(current, { headers: { 'Cache-Control': 'no-store' } })
   }
 
   async function list(): Promise<Response> {

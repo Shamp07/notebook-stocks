@@ -23,7 +23,7 @@ interface Reply {
 const samsung = 'KRX:005930'
 const START = Date.parse('2027-01-04T10:00:07+09:00')
 
-const fetchRate = () => Promise.resolve({ rate: 1300, date: '2026-12-28' })
+const fetchRate = () => Promise.resolve(1300)
 
 function setUp(store: Store = memoryStore(), ownerId?: string) {
   const clock = { now: START }

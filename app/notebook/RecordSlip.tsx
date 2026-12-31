@@ -10,8 +10,8 @@ import {
   formatTime,
   formatWon,
 } from '../lib/format'
-import type { Action } from './actions'
-import { formatRate, useRate } from './exchange'
+import { type Action, RATE_CHANGED } from './actions'
+import { formatRate, refreshRate, useRate } from './exchange'
 import { reportMissing, type SlipStep } from './guide'
 import {
   availableCash,
@@ -148,7 +148,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
     problem =
       found === undefined
         ? '환율을 불러오고 있어요.'
-        : '오늘 환율을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.'
+        : '환율을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.'
   else if (size?.unit === 'won' && Number(size.text) > 0 && quantity === 0)
     problem = `한 주가 ${formatWon(perShare)}이라 더 필요해요.`
   else if (quantity === 0 || total < 1) problem = '얼마어치인지 적어 주세요.'
@@ -177,6 +177,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
     const reply = await send(action)
     setIsBusy(false)
     if ('problem' in reply) {
+      if (reply.problem === RATE_CHANGED) void refreshRate()
       setReceipt(reply.problem)
       return
     }
@@ -278,7 +279,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
             {isUsd && dollar > 0 && (
               <p className="converted">
                 {priceValue > 0 && `약 ${formatWon(perShare)}, `}
-                {keptRate ? '적은 날' : '오늘'} 환율 1달러 {formatRate(dollar)}
+                {keptRate ? '적은 때' : '지금'} 환율 1달러 {formatRate(dollar)}
               </p>
             )}
           </div>

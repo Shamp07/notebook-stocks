@@ -2,80 +2,101 @@ import { koreanTime } from '../app/lib/clock.ts'
 import { isObject } from '../app/notebook/records.ts'
 import type { Store } from './store.ts'
 
-/** 1달러에 몇 원인지와, 그 값이 발표된 날 */
-export interface Rate {
+/** 저장해 둔 환율. `hour`는 이 환율로 정한 한국 시각. 예: `2026-12-31T14` */
+interface HourRate {
   rate: number
-  date: string
-}
-
-/** 저장해 둔 환율. `day`는 이 환율로 정한 한국 날짜 */
-interface DayRate extends Rate {
-  day: string
+  hour: string
 }
 
 interface Services {
   store: Store
-  fetchRate: () => Promise<Rate | null>
+  /** 지금 1달러에 몇 원인지. 받지 못하면 null */
+  fetchRate: () => Promise<number | null>
   now: () => number
 }
 
-const API = 'https://api.frankfurter.dev/v2/rate/USD/KRW'
-const RATE = 'rate'
+/** 모두가 함께 쓰는 환율과, 다시 물어볼 때까지 남은 시간 */
+export interface CurrentRate {
+  rate: number | null
+  refreshIn: number
+}
+
+const RATE = 'rate#hour'
+const HOUR_MS = 60 * 60 * 1000
 /** 새 환율을 받지 못했을 때 다시 해 보기까지 기다리는 시간 */
 const RETRY_MS = 5 * 60 * 1000
 
-function toRate(value: unknown): Rate | null {
-  if (!isObject(value)) return null
-  const { rate, date } = value
-  if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0) return null
-  return typeof date === 'string' ? { rate, date } : null
-}
+const isRate = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0
 
-export async function fetchRate(): Promise<Rate | null> {
+async function read(url: string): Promise<Record<string, unknown> | null> {
   try {
-    const response = await fetch(API, { signal: AbortSignal.timeout(3000) })
-    return response.ok ? toRate(await response.json()) : null
+    const response = await fetch(url, { signal: AbortSignal.timeout(3000) })
+    if (!response.ok) {
+      // 주소에는 App ID가 있으므로 적지 않는다.
+      console.error('환율을 받지 못했습니다.', response.status)
+      return null
+    }
+    const value: unknown = await response.json()
+    return isObject(value) ? value : null
   } catch {
     return null
   }
 }
 
-function readDayRate(body: string | undefined): DayRate | null {
+/** App ID가 있으면 한 시간마다 바뀌는 Open Exchange Rates, 없으면 하루에 한 번 바뀌는 Frankfurter */
+export async function fetchRate(): Promise<number | null> {
+  const appId = process.env.OPENEXCHANGERATES_APP_ID
+  if (!appId) {
+    const value = await read('https://api.frankfurter.dev/v2/rate/USD/KRW')
+    return isRate(value?.rate) ? value.rate : null
+  }
+  const query = new URLSearchParams({ app_id: appId, symbols: 'KRW' })
+  const value = await read(`https://openexchangerates.org/api/latest.json?${query.toString()}`)
+  const won = value?.base === 'USD' && isObject(value.rates) ? value.rates.KRW : null
+  return isRate(won) ? Math.round(won * 100) / 100 : null
+}
+
+function readHourRate(body: string | undefined): HourRate | null {
   const value: unknown = JSON.parse(body ?? 'null')
-  const rate = toRate(value)
-  return rate && isObject(value) && typeof value.day === 'string'
-    ? { ...rate, day: value.day }
-    : null
+  if (!isObject(value) || !isRate(value.rate) || typeof value.hour !== 'string') return null
+  return { rate: value.rate, hour: value.hour }
 }
 
 /**
- * 하루에 하나, 모두에게 같은 환율. 그날 처음 쓰일 때 정해 저장하고 한국 시각 자정까지 바꾸지 않는다.
- * 새 환율을 받지 못하면 전날 것을 쓰고, 한 번도 받지 못했으면 null.
+ * 한 시간에 하나, 모두에게 같은 환율. 그 시간에 처음 쓰일 때 정해 저장하고 다음 정각까지 바꾸지 않는다.
+ * 새 환율을 받지 못하면 전 것을 쓰고, 한 번도 받지 못했으면 null.
  */
-export function createDayRate({ store, fetchRate: fetchNew, now }: Services) {
-  let known: DayRate | null = null
+export function createHourRate({ store, fetchRate: fetchNew, now }: Services) {
+  let known: HourRate | null = null
   let retryAt = 0
 
-  return async function readRate(): Promise<Rate | null> {
-    const day = koreanTime(now()).slice(0, 10)
-    if (known && (known.day === day || now() < retryAt)) return known
-
+  async function load(hour: string): Promise<void> {
     const item = await store.get(RATE)
-    known = readDayRate(item?.body)
-    if (known?.day === day) return known
+    known = readHourRate(item?.body)
+    if (known?.hour === hour) return
 
-    const fresh = await fetchNew()
-    if (!fresh) {
+    const rate = await fetchNew()
+    if (rate === null) {
       retryAt = now() + RETRY_MS
-      return known
+      return
     }
-    const next = { ...fresh, day }
+    const next = { rate, hour }
     if (await store.put(RATE, { rev: (item?.rev ?? 0) + 1, body: JSON.stringify(next) })) {
       known = next
     } else {
       // 다른 곳에서 먼저 정했으면 그것을 따른다.
-      known = readDayRate((await store.get(RATE))?.body)
+      known = readHourRate((await store.get(RATE))?.body)
     }
-    return known
+  }
+
+  return async function readRate(): Promise<CurrentRate> {
+    const time = now()
+    const hour = koreanTime(time).slice(0, 13)
+    if (known?.hour !== hour && !(known && time < retryAt)) await load(hour)
+    return {
+      rate: known?.rate ?? null,
+      refreshIn: known?.hour === hour ? HOUR_MS - (time % HOUR_MS) : RETRY_MS,
+    }
   }
 }
