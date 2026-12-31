@@ -134,8 +134,6 @@ Shamp Project 제품들이 함께 쓰는 뱃지입니다. 누르면 그해의 �
 
 새 프로젝트는 `public/badge/projects.json`에 한 번만 추가하면 모든 제품의 목록에 나타납니다. `status`에 `live`를 적으면 "운영 중", `building`을 적으면 "작업 중" 표시가 붙습니다. `compact` 속성을 주면 좁은 화면에서 연도만 보이고, 색과 모서리는 `--shamp-badge-ink`, `--shamp-badge-surface`, `--shamp-badge-line`, `--shamp-badge-radius`로 바꿉니다.
 
-`launchedAt`에 출시한 날(`2026-12-30`)을 적으면 30일 동안 다른 제품의 뱃지에 빨간 숫자와 `launchMessage` 말풍선이 뜹니다. 목록을 열면 숫자와 말풍선이 사라지고, 말풍선만 닫으면 숫자는 남습니다. 확인한 기록은 제품마다 브라우저에 따로 저장합니다.
-
 ## 배포
 
 `main`에 푸시하면 Vercel이 자동으로 배포합니다. 설정은 `vercel.json`에 있습니다.
