@@ -3,6 +3,7 @@ import { createStored } from '../lib/createStored'
 import type { Action } from './actions'
 import { type CheckBook, readCheckBooks } from './check'
 import { formatCode, readCode } from './code'
+import { type Article, type NewsAction, readArticles } from './news'
 import { createNotebook, isObject, type Notebook, parseNotebook } from './records'
 import { codeOf, defaultStocks, type Stock } from './stocks'
 
@@ -145,29 +146,50 @@ export async function switchNotebook(text: string): Promise<Reply> {
   return call('GET', formatCode(code))
 }
 
+/** 공책 말고 다른 것을 읽거나, `body`대로 바꾼다. */
+async function ask(
+  path: string,
+  body?: unknown,
+): Promise<{ value: unknown } | { problem: string }> {
+  try {
+    const response = await fetch(path, {
+      method: body === undefined ? 'GET' : 'PATCH',
+      headers: {
+        Authorization: `Bearer ${account.read().code}`,
+        'Content-Type': 'application/json',
+      },
+      signal: AbortSignal.timeout(15_000),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    })
+    const value: unknown = await response.json()
+    if (response.ok) return { value }
+    if (isObject(value) && typeof value.problem === 'string') return { problem: value.problem }
+  } catch {
+    // 아래에서 닿지 못했다고 알린다.
+  }
+  return { problem: OFFLINE }
+}
+
 /** 운영자가 순위의 거래를 읽거나, `change`대로 빼고 넣은 뒤 다시 읽는다. */
 export async function callCheck(change?: {
   id: string
   record: number
   isExcluded: boolean
 }): Promise<{ books: CheckBook[] } | { problem: string }> {
-  try {
-    const response = await fetch('/api/check', {
-      method: change ? 'PATCH' : 'GET',
-      headers: {
-        Authorization: `Bearer ${account.read().code}`,
-        'Content-Type': 'application/json',
-      },
-      signal: AbortSignal.timeout(15_000),
-      ...(change && { body: JSON.stringify(change) }),
-    })
-    const value: unknown = await response.json()
-    if (response.ok) return { books: readCheckBooks(value) }
-    if (isObject(value) && typeof value.problem === 'string') return { problem: value.problem }
-  } catch {
-    // 아래에서 닿지 못했다고 알린다.
+  const reply = await ask('/api/check', change)
+  return 'problem' in reply ? reply : { books: readCheckBooks(reply.value) }
+}
+
+/** 뉴스를 모두 읽거나, 하트나 댓글을 바꾸고 그 뉴스 하나를 다시 받는다. */
+export async function callNews(
+  action?: NewsAction,
+): Promise<{ articles: Article[] } | { problem: string }> {
+  if (action) {
+    const opened = await ensure()
+    if ('problem' in opened) return opened
   }
-  return { problem: OFFLINE }
+  const reply = await ask('/api/news', action)
+  return 'problem' in reply ? reply : { articles: readArticles(reply.value) }
 }
 
 export function stocksOf(notebook: Notebook): Stock[] {

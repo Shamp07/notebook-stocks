@@ -27,6 +27,7 @@ function serve(middlewares: Connect.Server): void {
     const { pathname } = new URL(incoming.url)
     const result = await guard(() => {
       if (pathname === '/api/ranking') return api.ranking()
+      if (pathname === '/api/news') return api.news(incoming)
       return pathname === '/api/check' ? api.check(incoming) : api.notebook(incoming)
     })
     response.writeHead(result.status, { 'Content-Type': 'application/json' })

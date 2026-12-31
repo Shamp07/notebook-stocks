@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import type { Action } from '../app/notebook/actions.ts'
 import { readCheckBooks } from '../app/notebook/check.ts'
 import { readCode } from '../app/notebook/code.ts'
+import { type NewsAction, readArticles } from '../app/notebook/news.ts'
 import { readRanks } from '../app/notebook/ranking.ts'
 import { createNotebook, type Notebook } from '../app/notebook/records.ts'
 import { createApi } from './api.ts'
@@ -52,6 +53,16 @@ function setUp(store: Store = memoryStore(), ownerId?: string) {
         }),
       )
       return { status: response.status, books: readCheckBooks(await response.json()) }
+    },
+    news: async (code: string, action?: NewsAction) => {
+      const response = await api.news(
+        new Request('http://localhost/api/news', {
+          method: action ? 'PATCH' : 'GET',
+          headers: { Authorization: `Bearer ${code}` },
+          ...(action && { body: JSON.stringify(action) }),
+        }),
+      )
+      return { status: response.status, articles: readArticles(await response.json()) }
     },
     ranks: async () => readRanks(await (await api.ranking()).json()),
   }
@@ -209,6 +220,92 @@ void test('비슷한 시각에 다른 사람과 가격이 크게 다르면 알�
     ['비슷한 시각에 다른 사람이 적은 가격과 11% 달라요'],
     [],
   ])
+})
+
+void test('크게 번 거래만 뉴스가 되고, 고치거나 되돌리면 함께 바뀐다', async () => {
+  const { call, act, news } = setUp()
+  const { code } = await call('POST', '', { name: '민지' })
+  await act(code, trade('buy', 100_000))
+  await act(code, trade('sell', 129_999))
+  assert.deepEqual((await news('')).articles, [])
+  const { draft } = trade('sell', 130_000)
+  await act(code, { type: 'change', id: 2, draft })
+  const [first] = (await news('')).articles
+  assert.deepEqual(
+    [first?.name, first?.stock, first?.cost, first?.profit],
+    ['민지', '삼성전자', 1_000_000, 300_000],
+  )
+  await act(code, { type: 'rename', name: '새 이름' })
+  assert.equal((await news('')).articles[0]?.name, '새 이름')
+  await act(code, { type: 'reset' })
+  assert.deepEqual((await news('')).articles, [])
+})
+
+void test('하트는 한 사람이 하나, 댓글은 쓴 사람과 운영자만 지운다', async () => {
+  const store = memoryStore()
+  const { code: owner } = await setUp(store).call('POST', '', {})
+  const { call, act, news, check } = setUp(store, readCode(owner)?.id)
+  const { code } = await call('POST', '', { name: '민지' })
+  const { code: fan } = await call('POST', '', { name: '팬' })
+  const { code: other } = await call('POST', '', {})
+  await act(code, trade('buy', 100_000))
+  await act(code, trade('sell', 200_000))
+  const id = (await news('')).articles[0]?.id ?? ''
+
+  assert.equal((await news('', { type: 'heart', news: id, isOn: true })).status, 401)
+  assert.equal((await news(fan, { type: 'heart', news: 'none', isOn: true })).status, 409)
+  await news(fan, { type: 'heart', news: id, isOn: true })
+  await news(fan, { type: 'heart', news: id, isOn: true })
+  await news(other, { type: 'heart', news: id, isOn: true })
+  const seen = async (reader: string) => {
+    const [article] = (await news(reader)).articles
+    return [article?.hearts, article?.isHearted]
+  }
+  assert.deepEqual(
+    [await seen(fan), await seen('')],
+    [
+      [2, true],
+      [2, false],
+    ],
+  )
+  await news(fan, { type: 'heart', news: id, isOn: false })
+  assert.deepEqual(await seen(fan), [1, false])
+
+  assert.equal((await news(fan, { type: 'comment', news: id, text: '  ' })).status, 409)
+  await news(fan, { type: 'comment', news: id, text: ` 축하해요${'!'.repeat(300)}` })
+  const { articles } = await news(fan, { type: 'comment', news: id, text: '비결이 뭐예요' })
+  const [one, two] = articles[0]?.comments ?? []
+  assert.deepEqual([one?.name, one?.text.length, one?.canRemove], ['팬', 200, true])
+  const remove = (comment = '') => ({ type: 'remove', news: id, comment }) as const
+  assert.equal((await news(other, remove(one?.id))).status, 409)
+  assert.equal((await news(fan, remove(one?.id))).status, 200)
+  assert.equal((await news(owner, remove(two?.id))).articles[0]?.comments.length, 0)
+  for (let count = 0; count < 10; count += 1) {
+    await news(fan, { type: 'comment', news: id, text: String(count) })
+  }
+  assert.equal((await news(fan, { type: 'comment', news: id, text: '하나 더' })).status, 409)
+
+  // 운영자가 순위에서 뺀 거래는 뉴스에서도 내려가고, 다시 넣으면 댓글까지 돌아온다.
+  const exclusion = { id: readCode(code)?.id, record: 1, isExcluded: true }
+  await check(owner, exclusion)
+  assert.deepEqual((await news('')).articles, [])
+  await check(owner, { ...exclusion, isExcluded: false })
+  assert.equal((await news('')).articles[0]?.comments.length, 10)
+})
+
+void test('동시에 단 하트와 댓글을 잃지 않는다', async () => {
+  const { call, act, news } = setUp()
+  const { code } = await call('POST', '', {})
+  await act(code, trade('buy', 100_000))
+  await act(code, trade('sell', 200_000))
+  const id = (await news('')).articles[0]?.id ?? ''
+  await Promise.all([
+    news(code, { type: 'heart', news: id, isOn: true }),
+    news(code, { type: 'comment', news: id, text: '하나' }),
+    news(code, { type: 'comment', news: id, text: '둘' }),
+  ])
+  const [article] = (await news('')).articles
+  assert.deepEqual([article?.hearts, article?.comments.length], [1, 2])
 })
 
 void test('브라우저에만 있던 기록은 옮기되, 되돌리기 전에는 순위에서 뺀다', async () => {

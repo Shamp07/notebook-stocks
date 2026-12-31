@@ -17,6 +17,7 @@ https://stocks.shamp.kr
 | 화면         | 경로          |
 | ------------ | ------------- |
 | 표지         | `/`           |
+| 뉴스         | `/news`       |
 | 종목         | `/market`     |
 | 그래프, 쪽지 | `/stocks/:id` |
 | 내 주식      | `/portfolio`  |
@@ -47,6 +48,12 @@ https://stocks.shamp.kr
 - 10분 안에 다른 사람이 적은 같은 종목의 가격과 3% 이상 다른 거래
 
 확인은 사람이 그래프를 보고 합니다. TradingView 약관이 프로그램으로 가격을 읽어 견주는 것을 막으므로, 위젯에서 가격을 긁어 오지 않습니다.
+
+### 뉴스
+
+한 번 팔아 30만 원 이상 벌면 판 사람의 이름, 종목, 산 돈과 번 돈이 뉴스로 실립니다. 이유와 메모는 싣지 않습니다. 거래를 고치거나 지우거나 처음으로 되돌리면 뉴스도 함께 바뀌거나 내려가고, 운영자가 순위에서 뺀 거래도 내려갑니다.
+
+공책이 있으면 하트와 댓글을 달 수 있습니다. 댓글은 쓴 사람과 운영자가 지울 수 있습니다. 기준 금액은 `app/notebook/news.ts`에 있습니다.
 
 ### 저장
 
@@ -104,7 +111,7 @@ pnpm dev
 React 19, React Router 8(SPA), Vite 8, TypeScript 7을 씁니다.
 
 ```text
-api/              Vercel 함수 (`/api/notebook`, `/api/ranking`, `/api/check`)
+api/              Vercel 함수 (`/api/notebook`, `/api/ranking`, `/api/news`, `/api/check`)
 server/           함수가 하는 일과 DynamoDB
 app/
 ├── components/   함께 쓰는 화면 조각

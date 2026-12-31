@@ -9,6 +9,7 @@ import { readLedger } from '../notebook/records'
 import { refresh, useNotebook } from '../notebook/store'
 
 const tabs = [
+  { to: '/news', label: '뉴스' },
   { to: '/market', label: '종목' },
   { to: '/portfolio', label: '내 주식' },
   { to: '/journal', label: '매매 일지' },

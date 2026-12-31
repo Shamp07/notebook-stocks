@@ -19,4 +19,6 @@ export const notebook = (request: Request): Promise<Response> =>
 
 export const check = (request: Request): Promise<Response> => guard(() => connect().check(request))
 
+export const news = (request: Request): Promise<Response> => guard(() => connect().news(request))
+
 export const ranking = (): Promise<Response> => guard(() => connect().ranking())

@@ -29,9 +29,10 @@ import {
   type TradeRecord,
   wonOf,
 } from './records'
+import { NEWS_PROFIT } from './news'
 import { currencyOf } from './stocks'
 import { TradeText } from './TradeText'
-import { nowText, send } from './store'
+import { nowText, send, useAccount } from './store'
 
 const amounts = [
   { label: '10만 원', value: 100_000 },
@@ -88,6 +89,7 @@ interface Props {
 export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }: Props) {
   const currency = currencyOf(symbol)
   const isUsd = currency === 'USD'
+  const { isImported } = useAccount()
   // 고칠 때는 그 기록이 없던 것으로 보고 남은 돈과 주식을 센다.
   const others = notebook.records.filter((record) => record.id !== editing?.id)
 
@@ -103,6 +105,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
   const [memo, setMemo] = useState(editing?.memo ?? '')
   const [receipt, setReceipt] = useState('')
   const [hasWritten, setHasWritten] = useState(false)
+  const [isNews, setIsNews] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
 
   // 나중에 산 가격을 확인할 수 있도록 언제나 적는 순간의 시각으로 남긴다. 고칠 때도 바꾸지 못한다.
@@ -175,6 +178,7 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
         : `${formatSignedWon(profit)}으로 끝났어요.`,
     )
     setHasWritten(true)
+    setIsNews(side === 'sell' && profit >= NEWS_PROFIT && !isImported)
     setPrice('')
     setSize(null)
     setReason('')
@@ -410,6 +414,12 @@ export function RecordSlip({ notebook, symbol, initialSide, editing, onEdited }:
           <>
             {' '}
             <Link to="/journal">일지에서 보기</Link>
+            {isNews && (
+              <>
+                {' '}
+                크게 벌어 뉴스에 실렸어요. <Link to="/news">뉴스에서 보기</Link>
+              </>
+            )}
           </>
         )}
       </p>
