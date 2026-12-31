@@ -48,6 +48,7 @@ function contentOf(step: GuideView, pathname: string, isKnown: boolean): Content
         text: isUs ? (
           <>
             그래프 <strong>오른쪽 눈금에 초록이나 빨강으로 칠해진 숫자</strong>가 지금 가격이에요.
+            보라색은 보지 않아도 돼요.
           </>
         ) : (
           <>

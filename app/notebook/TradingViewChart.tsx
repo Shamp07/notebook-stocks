@@ -23,6 +23,8 @@ function commonSettings() {
     allow_symbol_change: false,
     save_image: false,
     calendar: false,
+    // 거래량(K, M)은 가격과 헷갈리기 쉽다. 보라색 '오버나잇'은 끄는 설정이 없다.
+    hide_volume: true,
   }
 }
 
@@ -188,7 +190,6 @@ export function ProfitChart({ holdings, rate, label, hasPrice = false, children 
     style: '3',
     hide_top_toolbar: true,
     hide_legend: true,
-    hide_volume: true,
     ...(hasPrice && only && { compareSymbols: [{ symbol: only.symbol, position: 'NewPane' }] }),
   })
   return (

@@ -127,8 +127,8 @@ function LiveProfit({ notebook, holdings }: { notebook: Notebook; holdings: Hold
           rate={today?.won ?? first.rate}
           label={`${subject} 지금 수익률`}
         >
-          {subject} 수익률이에요. 산 가격이 0이고, 환율이 오르내린 만큼도 들어 있어요. 보라색은
-          정규장이 아닌 때의 값이에요. 15분쯤 늦을 수 있어요.
+          {subject} 수익률이에요. 산 가격이 0이고, 환율이 오르내린 만큼도 들어 있어요. 보라색
+          ‘오버나잇’은 밤사이 값이라 보지 않아도 돼요. 15분쯤 늦을 수 있어요.
           {holdings.length > dollars.length && ' 국내 주식은 들어 있지 않아요.'}
         </ProfitChart>
       )}
